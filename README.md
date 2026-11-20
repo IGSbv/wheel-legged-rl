@@ -13,16 +13,18 @@ after independent Codex review of Milestone 1.6.
 | 1. Physics model, headless demo, validation suite | ✅ complete |
 | 1.5. Grounded keyframe, leg collision, balance controller | ✅ complete |
 | 1.6. True dynamic equilibrium, LQR controller, 71-test battery | ✅ complete |
-| 2. Gym-style environment, observations/actions, rewards | ⏳ not started |
-| 3. PPO training loop + domain randomisation | ⏳ not started |
+| 2.1. First PPO pilot (planar pitch, 50 k steps, 20 env tests) | ✅ complete |
+| 2.2. Scale PPO training + residual PPO vs LQR | ⏳ not started |
+| 3. Full locomotion / disturbance curriculum | ⏳ not started |
 | 4. Isaac Sim parity (optional) | ⏳ not started |
 
 Docs:
 - [`docs/model_validation.md`](docs/model_validation.md) — Milestone 1 physics
 - [`docs/equilibrium_analysis.md`](docs/equilibrium_analysis.md) — Milestone 1.6 equilibrium derivation + LQR design
 - [`docs/balance_readiness.md`](docs/balance_readiness.md) — Milestone 1.6 PASS/FAIL report
+- [`docs/ppo_milestone_2_1.md`](docs/ppo_milestone_2_1.md) — Milestone 2.1 first PPO pilot vs LQR
 
-Git checkpoint tag: `milestone-1.5-baseline` (commit `9cc047d`).
+Git checkpoint tags: `milestone-1.5-baseline` (commit `9cc047d`), `milestone-1.6-baseline` (commit `60742a4`).
 
 ## Robot at a glance
 
@@ -50,19 +52,29 @@ wheel saturation after the initial transient.
 
 ```
 models/wheel_legged.xml              MJCF model (physics + visuals + keyframes)
-controllers/balance_controller.py    LQR + feedforward pitch/posture controller (100 Hz default)
+controllers/balance_controller.py    LQR + feedforward pitch/posture controller (100 Hz)
+rl/envs/wheel_legged_balance.py      Gymnasium env for planar pitch balance (Milestone 2.1)
+rl/policies/lqr_policy.py            LQR baseline wrapped as an SB3-style policy
+rl/rewards.py                        Weighted reward + termination logic (unit-tested)
+rl/train_ppo.py                      PPO training (smoke 10 k / pilot 50 k)
+rl/evaluate.py                       PPO-vs-LQR evaluation through the env interface
+rl/configs/ppo_balance.yaml          PPO + env + reward configuration
 scripts/run_demo.py                  Milestone 1 headless demo: passive drop + PD
 scripts/balance_demo.py              Milestone 1.6 balance demo: 9 scenarios, CSV logs
-scripts/equilibrium_probe.py         Newton equilibrium solver + measurement probe (Milestone 1.6)
-scripts/test.sh                      Pytest wrapper isolating the project from ROS 2 env
+scripts/equilibrium_probe.py         Newton equilibrium solver + measurement probe
+scripts/benchmark_rl.py              RL env throughput benchmark
+scripts/test.sh                      Pytest wrapper for the main .venv
+scripts/test_rl.sh                   Pytest wrapper for the .venv-rl
 tests/test_robot.py                  Milestone 1 model tests (15)
-tests/test_balance_readiness.py      Milestone 1.6 balance tests (43): equilibrium, perturbation
-                                     recovery, slip, drift, saturation, passive-vs-control
-tests/test_collision_clearance.py    Milestone 1.6 clearance tests (13): envelope sweep, excludes
+tests/test_balance_readiness.py      Milestone 1.6 balance tests (43)
+tests/test_collision_clearance.py    Milestone 1.6 clearance tests (13)
+tests/test_rl_environment.py         Milestone 2.1 RL-env tests (20)
 docs/model_validation.md             Milestone 1 physics docs
 docs/equilibrium_analysis.md         Milestone 1.6 equilibrium + LQR derivation
 docs/balance_readiness.md            Milestone 1.6 PASS/FAIL report
+docs/ppo_milestone_2_1.md            Milestone 2.1 PPO pilot + LQR comparison report
 runs/balance_demo/*.csv              Per-step CSV logs from the balance demo
+runs/pilot_*/                        PPO training artifacts (gitignored)
 README.md                            This file
 ```
 
@@ -120,9 +132,11 @@ installed. `scripts/test.sh` drops `PYTHONPATH` only for the pytest
 process; it does not modify your shell, ROS 2 configuration, or anything
 global.
 
-Latest result: **71 / 71 pytest cases pass** (15 model + 43 balance + 13 clearance).
-Balance demo: **ALL SCENARIO TARGETS PASS** across 9 scenarios. Settled total
-normal force = 78.48 N = mg exactly.
+Latest result: **91 tests pass** (71 in main venv + 20 in RL venv). Balance
+demo: **ALL SCENARIO TARGETS PASS**. First PPO pilot: 50 k steps, no NaN,
+100% survival at ±5°, but **LQR substantially outperforms PPO at this
+budget** (settled pitch 0.01° vs 1°, drift 57 mm vs 2 m). See
+`docs/ppo_milestone_2_1.md` for the full comparison.
 
 ## Milestone 1.6 performance (10 s rollout, 100 Hz control)
 

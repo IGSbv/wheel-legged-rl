@@ -1,6 +1,10 @@
 .venv/
+.venv-rl/
 __pycache__/
 *.pyc
 runs/
 checkpoints/
 .env
+*.monitor.csv
+tensorboard/
+.pytest_cache/
