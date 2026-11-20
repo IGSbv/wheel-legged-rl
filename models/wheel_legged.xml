@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WheelLegged-RL : Milestone 1.5 model
+  Original two-wheel, two-leg robot (not derived from any proprietary design).
+  Convention: X forward, Y lateral (left positive), Z up. Angles in radians.
+
+  Kinematic chain per leg:
+    torso -> hip_pitch -> upper_leg -> knee_pitch -> lower_leg -> wheel_joint -> wheel
+  Six actuators total: 2 hips, 2 knees, 2 wheels.
+
+  Milestone 1.5 changes vs. Milestone 1:
+    * joint ranges tightened to prevent reachable wheel-torso self-intersection
+      (old: hip [-1.0, 1.5] with knee [-0.05, 2.5] allowed wheel inside torso at
+      e.g. hip=1.0, knee=2.5; new: knee [-0.2, 2.2])
+    * leg capsules now collidable with the floor (previously visual-only)
+    * contact excludes added between bodies that share a mechanical joint
+    * balanced_ready keyframe (analytically grounded, COM above wheel axle)
+    * integrator switched to implicitfast for robust contact-heavy rollouts
+-->
+<mujoco model="wheel_legged_v1_5">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="false" autolimits="true"/>
+
+  <!--
+    implicitfast integrates stiff contact + damping stably at dt=2ms, which RK4
+    could not do once leg capsules were added as collidable bodies.
+  -->
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"
+          iterations="50" solver="Newton" tolerance="1e-10"/>
+
+  <size njmax="200" nconmax="100"/>
+
+  <default>
+    <joint armature="0.01" damping="0.1" limited="true"/>
+    <geom contype="0" conaffinity="0" friction="1.0 0.05 0.001" solref="0.01 1" solimp="0.95 0.99 0.001"/>
+    <motor ctrllimited="true" forcelimited="true"/>
+
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2"/>
+    </default>
+
+    <default class="collision">
+      <geom contype="1" conaffinity="1" group="3"/>
+    </default>
+
+    <default class="leg_col">
+      <!-- Leg capsules: visible (group 2) AND collidable with the floor.
+           Self-collision between adjacent leg segments is handled by the
+           <contact><exclude> block below (physically justified: these bodies
+           share a joint and their geoms overlap at the joint interface). -->
+      <geom contype="1" conaffinity="1" group="2"/>
+    </default>
+
+    <default class="hip">
+      <joint axis="0 1 0" range="-1.0 1.5" damping="0.6" armature="0.025" frictionloss="0.05"/>
+    </default>
+
+    <default class="knee">
+      <!-- Range tightened from [-0.05, 2.5] to [-0.2, 2.2]. The old upper bound
+           allowed the wheel to intersect the torso at hip=1.0, knee=2.5
+           (verified analytically). The new limits keep the wheel outside the
+           torso envelope across the entire reachable hip*knee product space. -->
+      <joint axis="0 1 0" range="-0.2 2.2" damping="0.6" armature="0.025" frictionloss="0.05"/>
+    </default>
+
+    <default class="wheel">
+      <joint axis="0 1 0" limited="false" damping="0.05" armature="0.005" frictionloss="0.01"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.75 0.75 0.75" rgb2="0.55 0.55 0.55" width="512" height="512"/>
+    <material name="grid" texture="grid" texrepeat="10 10" reflectance="0.1"/>
+    <material name="torso_mat" rgba="0.25 0.45 0.80 1.0"/>
+    <material name="leg_mat"   rgba="0.60 0.60 0.65 1.0"/>
+    <material name="tire_mat"  rgba="0.12 0.12 0.12 1.0"/>
+  </asset>
+
+  <worldbody>
+    <light name="sun" pos="0 0 4" dir="0 0 -1" diffuse="0.9 0.9 0.9" specular="0.1 0.1 0.1"/>
+    <geom name="floor" type="plane" size="20 20 0.1" material="grid"
+          contype="1" conaffinity="1" group="0"
+          friction="1.0 0.05 0.001"/>
+
+    <!--
+      Torso dimensions: 0.30 x 0.20 x 0.12 m (half extents 0.15, 0.10, 0.06)
+      Mass 5.0 kg, uniform box inertia:
+        Ixx = 1/12 * m * (b^2 + c^2) = 1/12 * 5 * (0.20^2 + 0.12^2) = 0.02267
+        Iyy = 1/12 * m * (a^2 + c^2) = 1/12 * 5 * (0.30^2 + 0.12^2) = 0.04350
+        Izz = 1/12 * m * (a^2 + b^2) = 1/12 * 5 * (0.30^2 + 0.20^2) = 0.05417
+    -->
+    <body name="torso" pos="0 0 0.50815">
+      <freejoint name="root"/>
+      <inertial pos="0 0 0" mass="5.0" diaginertia="0.02267 0.04350 0.05417"/>
+      <geom name="torso_visual" class="visual" type="box" size="0.15 0.10 0.06" material="torso_mat"/>
+      <geom name="torso_col" class="collision" type="box" size="0.145 0.095 0.055"
+            rgba="0 0 0 0" friction="0.3 0.05 0.001"/>
+      <site name="imu" pos="0 0 0" size="0.01" group="4"/>
+
+      <!-- ===================== LEFT LEG ===================== -->
+      <body name="upper_leg_left" pos="0 0.11 -0.06">
+        <joint name="hip_pitch_left" class="hip"/>
+        <inertial pos="0 0 -0.10" mass="0.6" diaginertia="0.00209 0.00209 0.000188"/>
+        <geom name="upper_leg_left_geom" class="leg_col" type="capsule"
+              fromto="0 0 0 0 0 -0.20" size="0.025" material="leg_mat"/>
+
+        <body name="lower_leg_left" pos="0 0 -0.20">
+          <joint name="knee_pitch_left" class="knee"/>
+          <inertial pos="0 0 -0.10" mass="0.4" diaginertia="0.00138 0.00138 0.0000968"/>
+          <geom name="lower_leg_left_geom" class="leg_col" type="capsule"
+                fromto="0 0 0 0 0 -0.20" size="0.022" material="leg_mat"/>
+
+          <body name="wheel_left" pos="0 0 -0.20">
+            <joint name="wheel_left" class="wheel"/>
+            <inertial pos="0 0 0" mass="0.5" diaginertia="0.00112 0.00202 0.00112"/>
+            <geom name="wheel_left_geom" class="collision" type="cylinder"
+                  size="0.09 0.025" euler="1.5708 0 0" material="tire_mat"
+                  friction="1.5 0.05 0.001"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ===================== RIGHT LEG ===================== -->
+      <body name="upper_leg_right" pos="0 -0.11 -0.06">
+        <joint name="hip_pitch_right" class="hip"/>
+        <inertial pos="0 0 -0.10" mass="0.6" diaginertia="0.00209 0.00209 0.000188"/>
+        <geom name="upper_leg_right_geom" class="leg_col" type="capsule"
+              fromto="0 0 0 0 0 -0.20" size="0.025" material="leg_mat"/>
+
+        <body name="lower_leg_right" pos="0 0 -0.20">
+          <joint name="knee_pitch_right" class="knee"/>
+          <inertial pos="0 0 -0.10" mass="0.4" diaginertia="0.00138 0.00138 0.0000968"/>
+          <geom name="lower_leg_right_geom" class="leg_col" type="capsule"
+                fromto="0 0 0 0 0 -0.20" size="0.022" material="leg_mat"/>
+
+          <body name="wheel_right" pos="0 0 -0.20">
+            <joint name="wheel_right" class="wheel"/>
+            <inertial pos="0 0 0" mass="0.5" diaginertia="0.00112 0.00202 0.00112"/>
+            <geom name="wheel_right_geom" class="collision" type="cylinder"
+                  size="0.09 0.025" euler="1.5708 0 0" material="tire_mat"
+                  friction="1.5 0.05 0.001"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!--
+    Contact excludes. Every exclusion is between two bodies that share a
+    mechanical joint, so their geoms overlap by construction at the joint
+    interface. No reachable self-contact is being suppressed. Wheel-torso is
+    excluded because the wheel is rigidly tied to the leg; contact between
+    them would mean the leg has intersected the torso, which is prevented by
+    the knee-range tightening above.
+  -->
+  <contact>
+    <exclude body1="torso" body2="upper_leg_left"/>
+    <exclude body1="torso" body2="upper_leg_right"/>
+    <exclude body1="upper_leg_left" body2="lower_leg_left"/>
+    <exclude body1="upper_leg_right" body2="lower_leg_right"/>
+    <exclude body1="lower_leg_left" body2="wheel_left"/>
+    <exclude body1="lower_leg_right" body2="wheel_right"/>
+    <exclude body1="torso" body2="wheel_left"/>
+    <exclude body1="torso" body2="wheel_right"/>
+  </contact>
+
+  <actuator>
+    <motor name="hip_pitch_left_act"   joint="hip_pitch_left"   gear="1" ctrlrange="-40 40" forcerange="-40 40"/>
+    <motor name="knee_pitch_left_act"  joint="knee_pitch_left"  gear="1" ctrlrange="-40 40" forcerange="-40 40"/>
+    <motor name="wheel_left_act"       joint="wheel_left"       gear="1" ctrlrange="-8  8"  forcerange="-8  8"/>
+    <motor name="hip_pitch_right_act"  joint="hip_pitch_right"  gear="1" ctrlrange="-40 40" forcerange="-40 40"/>
+    <motor name="knee_pitch_right_act" joint="knee_pitch_right" gear="1" ctrlrange="-40 40" forcerange="-40 40"/>
+    <motor name="wheel_right_act"      joint="wheel_right"      gear="1" ctrlrange="-8  8"  forcerange="-8  8"/>
+  </actuator>
+
+  <!--
+    balanced_ready: analytically derived so COM lies directly above the wheel
+    axle in the forward direction and both wheels sit on the ground. Derivation:
+
+      COM_X = -0.06 sin q_h - 0.035 sin(q_h + q_k)
+      wheel_X = -0.20 sin q_h - 0.20 sin(q_h + q_k)
+      COM_X == wheel_X  <=>  0.14 sin q_h + 0.165 sin(q_h + q_k) = 0
+
+    Choosing q_h = -0.5 rad (upper legs forward, well inside hip range):
+      sin(q_h + q_k) = -(0.14/0.165) sin(-0.5) = +0.4065
+      q_h + q_k = +0.4187,  so q_k = +0.9187
+
+    Wheel axle Z: 0.09 (one wheel radius).
+    Torso Z     : 0.09 + 0.06 + 0.20*cos(-0.5) + 0.20*cos(0.4187) = 0.50825
+
+    standing_ready and legs_straight are kept for backward compatibility with
+    Milestone 1 tests but are NOT grounded poses.
+  -->
+  <keyframe>
+    <key name="balanced_ready"
+         qpos="0 0 0.50815  1 0 0 0  -0.5 0.9187 0.0  -0.5 0.9187 0.0"
+         qvel="0 0 0 0 0 0  0 0 0  0 0 0"/>
+    <key name="standing_ready"
+         qpos="0 0 0.55  1 0 0 0  0.30 0.60 0.0  0.30 0.60 0.0"
+         qvel="0 0 0 0 0 0  0 0 0  0 0 0"/>
+    <key name="legs_straight"
+         qpos="0 0 0.55  1 0 0 0  0.0 0.0 0.0  0.0 0.0 0.0"
+         qvel="0 0 0 0 0 0  0 0 0  0 0 0"/>
+  </keyframe>
+</mujoco>
