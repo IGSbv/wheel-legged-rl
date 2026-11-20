@@ -1,45 +1,57 @@
-# Milestone 2.2B experiment matrix (PLAN ONLY — do not execute here).
+# Milestone 2.2B experiment matrix (PLAN ONLY -- do not execute here).
 #
-# Four controlled arms, each varying ONE variable relative to the control
-# baseline. Every arm trains 3 seeds and saves checkpoints at the matched
-# transition budgets (50k, 150k, 500k) through the periodic
-# `CheckpointCallback`.
+# Milestone 2.2A.1 revision: the "revised_reward" arm from the previous
+# matrix combined TWO changes (quad->Huber AND legacy->bounded terminal),
+# which is not a single-factor ablation. Codex NO-GO'd that matrix.
+# The new four-arm study varies exactly ONE factor per arm.
 #
-# The evaluator grades each checkpoint on the SAME fixed eval protocol:
-#   * v2 env (prev-action fix),
-#   * perturbations in [0, +-3, +-5] deg,
-#   * 5 deterministic episodes per init,
-#   * precise balance metric in rl/success_criteria.py.
+# Checkpoint selection, per rl.checkpoint_selection:
+#   1. precise-balance pass rate (higher first)
+#   2. peak |x_m| (lower first)
+#   3. RMS pitch in regulation window (lower first)
+#   4. RMS applied wheel torque (lower first)
 #
-# Model selection: best checkpoint by mean precise-balance pass rate on
-# the held-out eval env, NOT training reward.
-#
-# Reserve LQR imitation (DAgger-style) and residual PPO (τ = τ_LQR + δ)
-# for a separate follow-up. They are NOT in this matrix.
+# All arms evaluate on the SAME fixed held-out suite:
+#   initial pitches = [-5, -3, 0, +3, +5] deg
+#   3 episodes per initial pitch (9 seeds per pitch * 5 pitches = 15 episodes)
+#   seed base  = rl.checkpoint_selection.HELDOUT_EVAL_SEED_BASE  (100 000)
+# The suite is INDEPENDENT of training seed.
 
 experiments:
+  # ----- Control arm (baseline) ------------------------------------
   - name: control_original
-    description: "M2.1 baseline configuration; longer training is the test."
+    description: >
+      Milestone 2.1 baseline: original reward (quad, legacy terminal),
+      raw observations, log_std_init = 0 (std = 1). Longer training is the
+      test. All other arms differ from THIS arm by ONE factor only.
     cli:
-      env_version: v2        # (not v1 - v1 is for legacy EVAL only)
+      env_version: v2        # (v1 is only for legacy checkpoint eval)
       reward_variant: original
       obs_norm: none
       log_std_init: 0.0
     seeds: [42, 43, 44]
     budgets: [50000, 150000, 500000]
 
-  - name: revised_reward
-    description: "Only change: reward uses Huber x-loss + bounded terminal penalty."
+  # ----- Single-factor arm B: bounded terminal penalty only --------
+  - name: bounded_terminal_only
+    description: >
+      Only change vs control: terminal_mode legacy -> bounded.
+      Position loss REMAINS quad at the control's weight. This isolates
+      the effect of eliminating the reward-discontinuity spike from the
+      effect of the Huber position-loss change.
     cli:
       env_version: v2
-      reward_variant: revised
+      reward_variant: original     # uses original reward...
+      terminal_mode: bounded        # ... but overrides terminal_mode
       obs_norm: none
       log_std_init: 0.0
     seeds: [42, 43, 44]
     budgets: [50000, 150000, 500000]
 
-  - name: normalized_obs
-    description: "Only change: fixed-engineering observation normalization."
+  # ----- Single-factor arm C: fixed-engineering observation norm ---
+  - name: normalized_obs_only
+    description: >
+      Only change vs control: raw observations -> fixed_engineering.
     cli:
       env_version: v2
       reward_variant: original
@@ -48,8 +60,12 @@ experiments:
     seeds: [42, 43, 44]
     budgets: [50000, 150000, 500000]
 
-  - name: reduced_exploration
-    description: "Only change: initial log_std = -1.2 => std ~ 0.30 at start."
+  # ----- Single-factor arm D: reduced exploration ------------------
+  - name: reduced_exploration_only
+    description: >
+      Only change vs control: log_std_init 0 -> -1.2 (std 1.0 -> 0.30).
+      Measurable effect: Gaussian samples outside [-1, +1] drop from
+      ~40% to near zero at rollout start.
     cli:
       env_version: v2
       reward_variant: original
@@ -58,21 +74,51 @@ experiments:
     seeds: [42, 43, 44]
     budgets: [50000, 150000, 500000]
 
+# ----- Optional combined arm (NOT part of the single-factor study) --
+# Kept here for a FOLLOW-UP comparison AFTER the single-factor ablations
+# are understood. Do NOT run this before the four arms above.
+optional_combined_arms:
+  - name: huber_plus_bounded
+    description: >
+      The old "revised" reward (position_loss=huber + terminal_mode=
+      bounded). Not a controlled ablation; use only as a follow-up.
+      WARNING: Huber at |x|>>delta is MUCH weaker than quad (see
+      rl.rewards._position_loss docstring).
+    cli:
+      env_version: v2
+      reward_variant: original
+      position_loss: huber
+      terminal_mode: bounded
+      huber_delta_m: 0.05
+      obs_norm: none
+      log_std_init: 0.0
+    seeds: [42, 43, 44]
+    budgets: [50000, 150000, 500000]
+
 evaluation:
-  init_pitch_deg_list: [0.0, +3.0, -3.0, +5.0, -5.0]
-  episodes_per_scenario: 5
-  seed_eval: 123
-  model_selection_metric: precise_balance_pass_rate
-  reference_policy: LQR          # LQR must be reported in every table
+  # Fixed held-out suite - every arm, every seed, same conditions.
+  heldout_suite:
+    seed_base: 100000
+    init_pitches_deg: [-5.0, -3.0, 0.0, +3.0, +5.0]
+    episodes_per_pitch: 3
+  ranking:
+    primary: precise_balance_pass_rate   # higher first
+    tie_breakers:
+      - peak_x_m                         # lower first
+      - rms_pitch_window_deg             # lower first
+      - rms_wheel_tau_Nm                 # lower first
+  reference_policy: LQR
+  notes: >
+    LQR serves as a saturating reference: it already achieves 100% pass
+    rate and <0.05 m drift. PPO arms are NOT required to BEAT LQR on
+    pass rate once both are at 100%; they are judged on the continuous
+    tie-breakers.
 
 provenance:
-  env_source_rev: "see git tag milestone-2.1-baseline and 2.2a-baseline"
+  env_source_rev: "git tag milestone-2.2a.1-baseline"
   mujoco_version: "4.0.1"
   python: "3.13.18"
   sb3: "2.9.2"
   gymnasium: "1.4.0"
   torch: "2.15.0"
-  note: >
-    The control_original arm is the long-training reference. All other arms
-    must beat BOTH the LQR baseline and the control_original 500k checkpoint
-    on precise_balance_pass_rate to be considered successful.
+  pipeline_revision: "milestone-2.2a.1"

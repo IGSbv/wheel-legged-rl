@@ -304,7 +304,11 @@ def test_success_grader_fails_on_pitch_window_violation():
         terminated=False, truncated=True,
     )
     r = evaluate_episode(trace)
-    assert not r.passed and any("pitch_window" in x for x in r.reasons)
+    # M2.2A.1 grader renamed the reason tag to "per_step_window_pitch"
+    # (same semantics, strict per-step check instead of aggregate).
+    assert not r.passed and any(
+        ("pitch_window" in x) or ("per_step_window_pitch" in x) for x in r.reasons
+    )
 
 
 # ---------------------------------------------------------------------------

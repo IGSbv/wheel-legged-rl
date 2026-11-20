@@ -15,6 +15,7 @@ after independent Codex review of Milestone 1.6.
 | 1.6. True dynamic equilibrium, LQR controller, 71-test battery | ✅ complete |
 | 2.1. First PPO pilot (planar pitch, 50 k steps, 20 env tests) | ✅ complete |
 | 2.2A. Pipeline correction + experimental readiness (111 tests, env v2) | ✅ complete |
+| 2.2A.1. Experimental integrity release gates (140 tests) | ✅ complete |
 | 2.2B. Controlled training study (4 arms × 3 seeds × 3 budgets) | ⏳ not started |
 | 3. Full locomotion / disturbance curriculum | ⏳ not started |
 | 4. Isaac Sim parity (optional) | ⏳ not started |
@@ -24,9 +25,10 @@ Docs:
 - [`docs/equilibrium_analysis.md`](docs/equilibrium_analysis.md) — Milestone 1.6 equilibrium derivation + LQR design
 - [`docs/balance_readiness.md`](docs/balance_readiness.md) — Milestone 1.6 PASS/FAIL report
 - [`docs/ppo_milestone_2_1.md`](docs/ppo_milestone_2_1.md) — Milestone 2.1 first PPO pilot vs LQR
-- [`docs/ppo_milestone_2_2a.md`](docs/ppo_milestone_2_2a.md) — Milestone 2.2A pipeline-correction report + 2.2B experiment plan
+- [`docs/ppo_milestone_2_2a.md`](docs/ppo_milestone_2_2a.md) — Milestone 2.2A pipeline-correction report
+- [`docs/ppo_milestone_2_2a_1.md`](docs/ppo_milestone_2_2a_1.md) — Milestone 2.2A.1 experimental-integrity release gates
 
-Git checkpoint tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c).
+Git checkpoint tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553).
 
 ## Robot at a glance
 
@@ -58,12 +60,14 @@ controllers/balance_controller.py    LQR + feedforward pitch/posture controller 
 rl/envs/wheel_legged_balance.py      Gymnasium env (v1 legacy / v2 corrected)
 rl/policies/lqr_policy.py            LQR baseline wrapped as an SB3-style policy
 rl/rewards.py                        Weighted reward (original + revised variants)
-rl/normalization.py                  Fixed-engineering observation scaling (M2.2A)
-rl/success_criteria.py               Precise balance-success grader (M2.2A)
-rl/train_ppo.py                      PPO training with CLI knobs for every arm
-rl/evaluate.py                       Corrected PPO-vs-LQR evaluator with substep contact tracking
+rl/normalization.py                  Fixed-engineering observation scaling
+rl/success_criteria.py               STRICT physical success grader (M2.2A.1)
+rl/checkpoint_selection.py           Reward-invariant physical ranking (M2.2A.1)
+rl/manifest.py                       Run manifest + status machine (M2.2A.1)
+rl/train_ppo.py                      PPO training; manifest + pre-clip action telemetry
+rl/evaluate.py                       Evaluator with VecNormalize end-to-end
 rl/configs/ppo_balance.yaml          Default PPO + env + reward configuration
-rl/configs/experiments_2_2b.yaml     Prepared 2.2B experiment matrix (4 arms × 3 seeds × 3 budgets)
+rl/configs/experiments_2_2b.yaml     Single-factor 2.2B experiment matrix (4 arms × 3 seeds × 3 budgets)
 scripts/run_demo.py                  Milestone 1 headless demo: passive drop + PD
 scripts/balance_demo.py              Milestone 1.6 balance demo: 9 scenarios, CSV logs
 scripts/equilibrium_probe.py         Newton equilibrium solver + measurement probe
@@ -75,11 +79,13 @@ tests/test_balance_readiness.py      Milestone 1.6 balance tests (43)
 tests/test_collision_clearance.py    Milestone 1.6 clearance tests (13)
 tests/test_rl_environment.py         Milestone 2.1 RL-env tests (20)
 tests/test_rl_milestone_2_2a.py      Milestone 2.2A regression tests (20)
+tests/test_rl_milestone_2_2a_1.py    Milestone 2.2A.1 release-gate tests (29)
 docs/model_validation.md             Milestone 1 physics docs
 docs/equilibrium_analysis.md         Milestone 1.6 equilibrium + LQR derivation
 docs/balance_readiness.md            Milestone 1.6 PASS/FAIL report
 docs/ppo_milestone_2_1.md            Milestone 2.1 PPO pilot + LQR comparison report
 docs/ppo_milestone_2_2a.md           Milestone 2.2A correction report + 2.2B plan
+docs/ppo_milestone_2_2a_1.md         Milestone 2.2A.1 release-gate report
 runs/balance_demo/*.csv              Per-step CSV logs from the balance demo
 runs/pilot_*/                        PPO training artifacts (gitignored)
 README.md                            This file
@@ -139,15 +145,17 @@ installed. `scripts/test.sh` drops `PYTHONPATH` only for the pytest
 process; it does not modify your shell, ROS 2 configuration, or anything
 global.
 
-Latest result: **111 tests pass** (71 main + 40 RL). Milestone 2.2A
-corrected every Codex-flagged pipeline defect from 2.1 (observation
-timing, evaluator accounting, contact force frame, wheel-speed doubling,
-terminal-reward discontinuity). Env now versioned v1 (legacy) / v2
-(corrected); reward has `original`/`revised` options; observation has
-`none`/`fixed_engineering`/`vec_normalize` options; PPO exposes
-`log_std_init` for exploration control. A 4-arm × 3-seed × 3-budget
-experiment matrix is specified in `rl/configs/experiments_2_2b.yaml`
-but **not yet executed**. See `docs/ppo_milestone_2_2a.md`.
+Latest result: **140 tests pass** (71 physics + 69 RL). Milestone 2.2A.1
+closed every remaining Codex audit defect: strict physical success grader
+(fails closed on NaN / 1-sample traces / zero-load regulation windows),
+reward-invariant checkpoint selection on a training-seed-independent
+held-out suite, VecNormalize plumbed end-to-end through the public eval
+CLI with hard-error on missing artifacts, raw Gaussian action telemetry
+distinct from SB3 action clipping and actuator saturation, actual-vs-
+requested transition accounting, collision-safe run IDs with a manifest
+state machine (CREATED→RUNNING→COMPLETED/FAILED/INTERRUPTED), and a
+rebuilt single-factor 4-arm experiment matrix. **PASS** release
+recommendation for Milestone 2.2B. See `docs/ppo_milestone_2_2a_1.md`.
 
 ## Milestone 1.6 performance (10 s rollout, 100 Hz control)
 
