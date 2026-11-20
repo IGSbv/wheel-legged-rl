@@ -20,4 +20,7 @@ exec env \
   -u PYTHONPATH \
   PYTHONNOUSERSITE=1 \
   MUJOCO_GL=disable \
-  "${RL_VENV_PY}" -m pytest tests/test_rl_environment.py "$@"
+  "${RL_VENV_PY}" -m pytest \
+      tests/test_rl_environment.py \
+      tests/test_rl_milestone_2_2a.py \
+      "$@"

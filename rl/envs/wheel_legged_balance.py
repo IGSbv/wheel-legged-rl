@@ -1,42 +1,47 @@
 """Gymnasium environment: planar pitch balance for the wheel-legged robot.
 
-Scope (Milestone 2.1):
-  * Planar balance only (symmetric left/right wheel torque, same scalar).
-  * Hip/knee posture is held by the validated BalanceController's
-    posture + feedforward PD; the POLICY commands only the symmetric wheel
-    torque.
-  * 100 Hz policy action rate, 2 ms MuJoCo timestep -> 5 sim steps / action.
-  * Initial perturbation: pitch uniform in [-perturbation_pitch_rad,
-    +perturbation_pitch_rad], rotated about the wheel-axle midline
-    (contact-consistent).
+Milestone 2.2A revision (versioned):
 
-Observation (10-dim, all float32):
+    version "v1"  (legacy, Milestone 2.1 behaviour)
+    --------------------------------------------
+        - obs[9] contains the action from the PREVIOUS step (one transition
+          late). Do NOT use for training; retained for faithful evaluation
+          of pilot_* checkpoints saved before this revision.
+
+    version "v2"  (corrected, Milestone 2.2A default)
+    -------------------------------------------------
+        - obs[9] contains the action JUST applied on this step.
+        - reward_osc still uses the (action, previous-action) pair correctly:
+          the previous-action used in the oscillation cost is the obs[9] the
+          policy SAW on this call, not the obs[9] we return.
+        - Contact forces reported in world coordinates (contact.frame-rotated
+          projection), not contact-frame scalars.
+        - torso_contact detected by explicit (floor, torso_col) pair.
+        - Substep contact events accumulated over all five mj_step() calls,
+          so a brief torso touch between substeps is caught.
+        - info dict carries full substep aggregates for the evaluator.
+
+Observation (10-dim, float32, same layout in both versions):
     0: pitch                     [rad]
     1: pitch_rate                [rad/s]
     2: x (torso forward pos)     [m]
     3: x_dot                     [m/s]
     4: mean wheel velocity       [rad/s]
-    5: mean hip pos error        [rad] (pos - Q_HIP_NOM)
+    5: mean hip pos error        [rad]
     6: mean hip velocity         [rad/s]
-    7: mean knee pos error       [rad] (pos - Q_KNEE_NOM)
+    7: mean knee pos error       [rad]
     8: mean knee velocity        [rad/s]
-    9: previous action           [-1, +1]  (already normalised)
+    9: previous action           [-1, +1]
 
-Action (1-dim, Box in [-1, +1]):
-    a -> wheel_torque = a * WHEEL_TORQUE_MAX, applied equally to L and R.
-
-Reward and termination: see rl/rewards.py.
-
-Reset behaviour:
-  * Loads `balanced_ready` keyframe (equilibrium pose + FF ctrl).
-  * Applies initial pitch perturbation via rotation-about-axle so the
-    wheels remain in contact (physically consistent).
-  * Clears previous-action state.
+Action (1-dim, Box in [-1, +1]):  a -> wheel_torque = a * WHEEL_TORQUE_MAX
+applied to both wheels.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import os
+import sys
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 import numpy as np
@@ -44,16 +49,13 @@ import gymnasium as gym
 from gymnasium import spaces
 import mujoco
 
-# Allow this module to be imported either from a working tree or an
-# installed package. We rely on the sibling `controllers` package.
-import os
-import sys
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
 from controllers.balance_controller import (
-    BalanceController, BalanceGains, Q_HIP_NOM, Q_KNEE_NOM, TAU_HIP_FF, TAU_KNEE_FF,
+    BalanceController, BalanceGains, Q_HIP_NOM, Q_KNEE_NOM,
+    TAU_HIP_FF, TAU_KNEE_FF,
 )
 from rl.rewards import (
     RewardConfig, TerminationConfig, compute_reward, check_termination,
@@ -63,15 +65,14 @@ from rl.rewards import (
 
 MODEL_PATH = os.path.join(_REPO, "models", "wheel_legged.xml")
 
-WHEEL_TORQUE_MAX = 8.0      # Nm - matches MJCF ctrlrange
-AXLE_Z = 0.09               # world Z of the wheel-axle midline at trim
-# At the trim, the wheel centre is slightly forward of the torso centreline
-# (COM/axle offset in X); the correct pivot for "rotate about wheel contact"
-# is the ground point directly below the wheel axle midpoint.
-WHEEL_CONTACT_X = 0.0145702   # world X of wheel contact point at trim (measured)
-WHEEL_CONTACT_Z = 0.0         # ground plane
-COM_X_AT_TRIM = 0.0           # torso centre starts at x=0
+WHEEL_TORQUE_MAX = 8.0
+AXLE_Z = 0.09
+WHEEL_CONTACT_X = 0.0145702
+WHEEL_CONTACT_Z = 0.0
+COM_X_AT_TRIM = 0.0
 COM_Z_AT_TRIM = 0.508020032191973
+
+ENV_VERSIONS = ("v1", "v2")
 
 
 @dataclass
@@ -80,12 +81,10 @@ class EnvConfig:
     max_episode_steps: int = 500       # 5.0 s at 100 Hz
     perturbation_pitch_rad: float = np.radians(3.0)
     seed: Optional[int] = None
+    version: str = "v2"                # default to the corrected environment
 
 
 class WheelLeggedBalanceEnv(gym.Env):
-    """Planar pitch balance via symmetric wheel torque. Hip/knee posture
-    held by the Milestone 1.6 controller's posture + feedforward PD."""
-
     metadata = {"render_modes": [], "render_fps": 100}
 
     OBS_DIM = 10
@@ -102,6 +101,9 @@ class WheelLeggedBalanceEnv(gym.Env):
         self.reward_cfg = reward_cfg or RewardConfig()
         self.term_cfg = term_cfg or TerminationConfig()
 
+        if self.env_cfg.version not in ENV_VERSIONS:
+            raise ValueError(f"version must be one of {ENV_VERSIONS}, got {self.env_cfg.version!r}")
+
         self.model = mujoco.MjModel.from_xml_path(MODEL_PATH)
         self.data = mujoco.MjData(self.model)
         self.sim_dt = float(self.model.opt.timestep)
@@ -115,15 +117,10 @@ class WheelLeggedBalanceEnv(gym.Env):
                 f"sim_dt={self.sim_dt} does not divide control_dt={control_dt} evenly"
             )
 
-        # Posture-only controller: we call `compute()` for its hip/knee FF+PD,
-        # then override the wheel channel with the policy's symmetric command.
         self.posture = BalanceController(
-            self.model,
-            control_hz=self.env_cfg.control_hz,
-            gains=BalanceGains(),      # defaults are the Milestone 1.6 LQR gains
+            self.model, control_hz=self.env_cfg.control_hz, gains=BalanceGains(),
         )
 
-        # Resolve name->index maps once.
         self._aid = {n: int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, n))
                      for n in self.posture.ACTUATOR_NAMES}
         self._jid = {n: int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, n))
@@ -131,45 +128,38 @@ class WheelLeggedBalanceEnv(gym.Env):
         self._qpos_adr = {n: int(self.model.jnt_qposadr[j]) for n, j in self._jid.items()}
         self._qvel_adr = {n: int(self.model.jnt_dofadr[j]) for n, j in self._jid.items()}
         self._keyframe_id = int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_KEY, "balanced_ready"))
-        self._wheel_L_gid = int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "wheel_left_geom"))
-        self._wheel_R_gid = int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "wheel_right_geom"))
-        self._torso_col_gid = int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "torso_col"))
+        self._gid = {
+            "floor":            int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "floor")),
+            "torso_col":        int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "torso_col")),
+            "wheel_L":          int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "wheel_left_geom")),
+            "wheel_R":          int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "wheel_right_geom")),
+            "upper_leg_L":      int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "upper_leg_left_geom")),
+            "upper_leg_R":      int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "upper_leg_right_geom")),
+            "lower_leg_L":      int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "lower_leg_left_geom")),
+            "lower_leg_R":      int(mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "lower_leg_right_geom")),
+        }
 
-        # Spaces
         obs_hi = np.array([
-            np.pi,          # pitch
-            20.0,           # pitch_rate
-            5.0,            # x
-            5.0,            # x_dot
-            60.0,           # wheel vel
-            1.5,            # hip err
-            20.0,           # hip vel
-            1.5,            # knee err
-            20.0,           # knee vel
-            1.0,            # prev action
+            np.pi, 20.0, 5.0, 5.0, 60.0, 1.5, 20.0, 1.5, 20.0, 1.0,
         ], dtype=np.float32)
         self.observation_space = spaces.Box(low=-obs_hi, high=obs_hi, dtype=np.float32)
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(self.ACT_DIM,), dtype=np.float32)
 
-        # Transient state
         self._step_idx = 0
-        self._prev_action = 0.0
+        self._prev_action = 0.0      # value used in the obs we RETURNED last time
+        self._last_applied_action = 0.0   # the one actually applied on the previous step
         self._both_wheels_off_counter = 0
-
-        # RNG
         self._rng = np.random.default_rng(self.env_cfg.seed)
 
     # ------------------------------------------------------------------
-    # Core gym API
+    # Gym API
     # ------------------------------------------------------------------
     def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
         if seed is not None:
             self._rng = np.random.default_rng(seed)
-            # Also seed the gymnasium parent for compatibility with env_checker.
             super().reset(seed=seed)
         mujoco.mj_resetDataKeyframe(self.model, self.data, self._keyframe_id)
 
-        # Initial pitch perturbation (contact-consistent rotation about axle).
         pitch_init = float(self._rng.uniform(
             -self.env_cfg.perturbation_pitch_rad,
             +self.env_cfg.perturbation_pitch_rad,
@@ -181,47 +171,68 @@ class WheelLeggedBalanceEnv(gym.Env):
         mujoco.mj_forward(self.model, self.data)
         self._step_idx = 0
         self._prev_action = 0.0
+        self._last_applied_action = 0.0
         self._both_wheels_off_counter = 0
         self.posture.reset()
 
-        obs = self._get_obs()
-        info = {"init_pitch_rad": pitch_init}
+        obs = self._get_obs()        # obs[9] = 0 in both v1 and v2 (no prior action)
+        info = {"init_pitch_rad": pitch_init, "env_version": self.env_cfg.version}
         return obs, info
 
     def step(self, action):
         action = np.asarray(action, dtype=np.float32).reshape(-1)
         assert action.shape == (self.ACT_DIM,), f"action shape {action.shape}"
-        a_scalar = float(np.clip(action[0], -1.0, 1.0))
+        a_raw = float(action[0])
+        a_scalar = float(np.clip(a_raw, -1.0, 1.0))
+        action_was_clipped = (abs(a_raw) > 1.0)
 
-        # Compute posture-side torques (hip/knee) using the saved BalanceController.
-        # We overwrite the wheel torque channels with the policy command.
+        # Posture + policy wheel torque.
         ctrl, _state = self.posture.compute(self.data)
         wheel_tau = a_scalar * WHEEL_TORQUE_MAX
         ctrl = ctrl.copy()
         ctrl[self._aid["wheel_left_act"]] = wheel_tau
         ctrl[self._aid["wheel_right_act"]] = wheel_tau
-        ctrl = np.clip(
-            ctrl,
-            self.model.actuator_ctrlrange[:, 0],
-            self.model.actuator_ctrlrange[:, 1],
-        )
+        ctrl = np.clip(ctrl, self.model.actuator_ctrlrange[:, 0],
+                       self.model.actuator_ctrlrange[:, 1])
         self.data.ctrl[:] = ctrl
 
-        # Advance sim.
-        wheels_off_contact_mask_this_cycle = False
+        # Substep rollout with per-substep event accumulation.
+        substep_events = {
+            "max_tilt_rad":       float(self._tilt_from_vertical()),
+            "max_pitch_abs":      abs(self._pitch()),
+            "min_fN_L":           np.inf,
+            "min_fN_R":           np.inf,
+            "torso_contact_ever": False,
+            "leg_contact_ever":   False,
+            "wheels_off_substep_count": 0,
+        }
+
         for _ in range(self.sim_steps_per_action):
             mujoco.mj_step(self.model, self.data)
+            fL, fR, torso_c, leg_c = self._classified_contacts()
+            substep_events["min_fN_L"] = min(substep_events["min_fN_L"], fL)
+            substep_events["min_fN_R"] = min(substep_events["min_fN_R"], fR)
+            substep_events["max_tilt_rad"] = max(substep_events["max_tilt_rad"],
+                                                  self._tilt_from_vertical())
+            substep_events["max_pitch_abs"] = max(substep_events["max_pitch_abs"],
+                                                   abs(self._pitch()))
+            if torso_c: substep_events["torso_contact_ever"] = True
+            if leg_c:   substep_events["leg_contact_ever"] = True
+            if fL <= 1e-3 and fR <= 1e-3:
+                substep_events["wheels_off_substep_count"] += 1
 
-        # After stepping, read contact state.
-        fN_L, fN_R, torso_contact = self._contact_summary()
+        # End-of-step physical state (used for reward and termination).
+        fN_L, fN_R, torso_contact, leg_contact = self._classified_contacts()
+
+        # Counter advances on "both wheels off at END of step", matching the
+        # Milestone 2.1 behaviour. Substep-level liftoff is reported but does
+        # not affect the counter unless it persists past the cycle boundary.
         wheels_off_cycle = (fN_L <= 1e-3) and (fN_R <= 1e-3)
         if wheels_off_cycle:
             self._both_wheels_off_counter += 1
         else:
             self._both_wheels_off_counter = 0
 
-        # Observation and reward.
-        obs = self._get_obs()
         pitch = self._pitch()
         pitch_rate = self._pitch_rate()
         x = float(self.data.qpos[0])
@@ -234,16 +245,15 @@ class WheelLeggedBalanceEnv(gym.Env):
             self.reward_cfg,
             pitch=pitch, pitch_rate=pitch_rate, x=x,
             wheel_vel_mean=wheel_vel_mean,
-            action=a_scalar, prev_action=self._prev_action,
+            action=a_scalar, prev_action=self._last_applied_action,
         )
 
-        # Termination
         tilt = self._tilt_from_vertical()
         joint_viol = self._joint_violations()
         term = check_termination(
             self.term_cfg,
             tilt_from_vertical_rad=tilt,
-            torso_in_contact=torso_contact,
+            torso_in_contact=torso_contact or substep_events["torso_contact_ever"],
             joint_violations=joint_viol,
             both_wheels_off_counter=self._both_wheels_off_counter,
         )
@@ -251,38 +261,82 @@ class WheelLeggedBalanceEnv(gym.Env):
         self._step_idx += 1
         truncated = self._step_idx >= self.env_cfg.max_episode_steps
 
-        # If terminated, add a one-time fall penalty so the agent sees the
-        # cost of ending the episode without waiting for alive-bonus
-        # accumulation over the remaining steps.
+        # Terminal penalty (versioned via reward_cfg.terminal_mode).
+        terminal_penalty = 0.0
         total_reward = comps.total
         if term.terminated:
-            remaining = max(0, self.env_cfg.max_episode_steps - self._step_idx)
-            total_reward -= 1.0 * remaining  # forfeit survival bonus
+            terminal_penalty = self._compute_terminal_penalty()
+            total_reward += terminal_penalty
+
+        # Update stored-action bookkeeping BEFORE emitting the observation.
+        # - self._last_applied_action tracks "the action that the current step
+        #   used for its osc term" (the prev_action argument to compute_reward).
+        #   The reward above already used the correct (pre-update) value, so it
+        #   is safe to overwrite now.
+        # - self._prev_action is the SCALAR embedded in the next observation.
+        #   v1: still trailing by one step (bug kept for legacy checkpoints).
+        #   v2: set to the action JUST applied.
+        self._last_applied_action = a_scalar
+        if self.env_cfg.version == "v2":
+            self._prev_action = a_scalar
+        # (v1 leaves _prev_action untouched here; it was already the OLD value.)
+
+        obs = self._get_obs()
+        if self.env_cfg.version == "v1":
+            # v1 bug preservation: now that the observation has been emitted,
+            # update _prev_action so the NEXT step sees today's action.
+            self._prev_action = a_scalar
 
         info = {
             "reward_components": to_dict_components(comps),
             "termination_reason": term.reason,
+            "terminal_penalty": float(terminal_penalty),
             "tilt_deg": float(np.degrees(tilt)),
             "pitch_deg": float(np.degrees(pitch)),
             "fN_L_N": float(fN_L), "fN_R_N": float(fN_R),
+            "torso_contact": bool(torso_contact),
+            "leg_contact": bool(leg_contact),
             "wheel_tau_Nm": float(wheel_tau),
             "action_normalised": a_scalar,
+            "action_raw_pre_clip": a_raw,
+            "action_was_clipped": bool(action_was_clipped),
             "both_wheels_off_counter": int(self._both_wheels_off_counter),
+            "substep_events": substep_events,
+            "env_version": self.env_cfg.version,
+            # Verification helpers: expose the realised actuator forces so an
+            # evaluator can diff against the requested torques.
+            "actuator_force_wheel_L": float(self.data.actuator_force[self._aid["wheel_left_act"]]),
+            "actuator_force_wheel_R": float(self.data.actuator_force[self._aid["wheel_right_act"]]),
         }
-
-        self._prev_action = a_scalar
 
         return obs, float(total_reward), bool(term.terminated), bool(truncated), info
 
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
+    def _compute_terminal_penalty(self) -> float:
+        """Terminal penalty scheme. Controlled by reward_cfg.terminal_mode:
+          - "legacy":  forfeit the full survival-bonus remainder (M2.1 behaviour).
+              penalty = - w_alive * (max_steps - current_step)
+              can be ~500 units.
+          - "bounded": fixed bounded penalty.
+              penalty = - cfg.terminal_penalty_bounded   (default 20.0)
+          - "scaled":  penalty proportional to steps REMAINING / max_steps.
+              penalty = - cfg.terminal_penalty_bounded * (max_steps - step) / max_steps
+        """
+        mode = getattr(self.reward_cfg, "terminal_mode", "legacy")
+        max_steps = self.env_cfg.max_episode_steps
+        remaining = max(0, max_steps - self._step_idx)
+        if mode == "legacy":
+            return -float(self.reward_cfg.w_alive) * remaining
+        bounded = float(getattr(self.reward_cfg, "terminal_penalty_bounded", 20.0))
+        if mode == "bounded":
+            return -bounded
+        if mode == "scaled":
+            return -bounded * remaining / float(max_steps)
+        raise ValueError(f"unknown terminal_mode: {mode}")
+
     def _apply_pitch_perturbation(self, pitch_rad: float):
-        """Rotate the body about the ground-level wheel contact line at
-        X = WHEEL_CONTACT_X (parallel to Y at Z = 0). Rotating about the
-        contact line - not the axle - preserves wheel-floor contact for a
-        pure pitch disturbance (axle is offset in X from torso centerline,
-        so rotating about the axle lifts the wheels off the ground)."""
         half = pitch_rad / 2.0
         self.data.qpos[3:7] = [np.cos(half), 0.0, np.sin(half), 0.0]
         pivot = np.array([WHEEL_CONTACT_X, 0.0, WHEEL_CONTACT_Z])
@@ -295,8 +349,7 @@ class WheelLeggedBalanceEnv(gym.Env):
 
     def _pitch(self) -> float:
         w, x, y, z = self.data.qpos[3:7]
-        s = 2.0 * (w * y - z * x)
-        s = float(np.clip(s, -1.0, 1.0))
+        s = 2.0 * (w * y - z * x); s = float(np.clip(s, -1.0, 1.0))
         return float(np.arcsin(s))
 
     def _pitch_rate(self) -> float:
@@ -308,7 +361,6 @@ class WheelLeggedBalanceEnv(gym.Env):
         return float(np.arccos(float(np.clip(bz_z, -1.0, 1.0))))
 
     def _joint_violations(self) -> list:
-        """Return list of violated joint names; empty if all within range + margin."""
         out = []
         margin = self.term_cfg.joint_margin
         for jname in ("hip_pitch_left", "hip_pitch_right", "knee_pitch_left", "knee_pitch_right"):
@@ -319,21 +371,47 @@ class WheelLeggedBalanceEnv(gym.Env):
                 out.append(jname)
         return out
 
-    def _contact_summary(self) -> tuple[float, float, bool]:
-        """Return (sum Fn on wheel_L, sum Fn on wheel_R, torso_in_contact)."""
-        fL = 0.0; fR = 0.0; torso_contact = False
+    def _classified_contacts(self):
+        """Return (fN_L_world, fN_R_world, torso_contact, leg_contact).
+
+        - Only (floor, wheel_L) and (floor, wheel_R) pairs contribute to
+          wheel normal forces.
+        - Normal force is projected onto the WORLD +Z axis via the contact
+          frame (contact.frame row 0 is the contact normal in world
+          coordinates).
+        - torso_contact and leg_contact distinguish body-support classes.
+        """
+        gid_floor = self._gid["floor"]
+        gid_wL = self._gid["wheel_L"]; gid_wR = self._gid["wheel_R"]
+        gid_t = self._gid["torso_col"]
+        leg_gids = {self._gid["upper_leg_L"], self._gid["upper_leg_R"],
+                    self._gid["lower_leg_L"], self._gid["lower_leg_R"]}
+
+        fL = 0.0; fR = 0.0; torso_c = False; leg_c = False
         f6 = np.zeros(6)
         for i in range(self.data.ncon):
             c = self.data.contact[i]
+            pair = {int(c.geom1), int(c.geom2)}
+            # World +Z component of normal force at this contact point.
+            if gid_floor not in pair:
+                # non-floor contact (shouldn't be any given excludes); skip
+                continue
             mujoco.mj_contactForce(self.model, self.data, i, f6)
-            fn = float(f6[0])
-            if c.geom1 == self._wheel_L_gid or c.geom2 == self._wheel_L_gid:
-                fL += fn
-            elif c.geom1 == self._wheel_R_gid or c.geom2 == self._wheel_R_gid:
-                fR += fn
-            if c.geom1 == self._torso_col_gid or c.geom2 == self._torso_col_gid:
-                torso_contact = True
-        return fL, fR, torso_contact
+            # frame layout: first 9 floats are a 3x3 row-major basis with
+            # row 0 = normal direction in world. World +Z force = f6[0] * frame[0,2]
+            # (no components along the tangents because tangents are in the
+            # floor plane which has zero Z component).
+            frame = np.array(c.frame).reshape(3, 3)
+            fn_world_z = float(f6[0]) * float(frame[0, 2])
+            if gid_wL in pair:
+                fL += fn_world_z
+            elif gid_wR in pair:
+                fR += fn_world_z
+            elif gid_t in pair:
+                torso_c = True
+            elif (pair - {gid_floor}) & leg_gids:
+                leg_c = True
+        return fL, fR, torso_c, leg_c
 
     def _get_obs(self) -> np.ndarray:
         d = self.data
@@ -359,8 +437,9 @@ class WheelLeggedBalanceEnv(gym.Env):
             0.5 * (knee_L_v + knee_R_v),
             self._prev_action,
         ], dtype=np.float32)
-        # Clip to observation_space bounds. Values outside bounds indicate a
-        # real divergence that should terminate the episode (joint-violation
-        # or tilt limit will have fired first); nevertheless clamp to keep
-        # SB3 happy with Box boundaries.
+        if not np.all(np.isfinite(obs)):
+            # Protect the policy from NaN propagation - replace with zero and
+            # let the termination logic catch the underlying divergence next
+            # step.
+            obs = np.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
         return np.clip(obs, self.observation_space.low, self.observation_space.high)

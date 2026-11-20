@@ -1,0 +1,78 @@
+# Milestone 2.2B experiment matrix (PLAN ONLY — do not execute here).
+#
+# Four controlled arms, each varying ONE variable relative to the control
+# baseline. Every arm trains 3 seeds and saves checkpoints at the matched
+# transition budgets (50k, 150k, 500k) through the periodic
+# `CheckpointCallback`.
+#
+# The evaluator grades each checkpoint on the SAME fixed eval protocol:
+#   * v2 env (prev-action fix),
+#   * perturbations in [0, +-3, +-5] deg,
+#   * 5 deterministic episodes per init,
+#   * precise balance metric in rl/success_criteria.py.
+#
+# Model selection: best checkpoint by mean precise-balance pass rate on
+# the held-out eval env, NOT training reward.
+#
+# Reserve LQR imitation (DAgger-style) and residual PPO (τ = τ_LQR + δ)
+# for a separate follow-up. They are NOT in this matrix.
+
+experiments:
+  - name: control_original
+    description: "M2.1 baseline configuration; longer training is the test."
+    cli:
+      env_version: v2        # (not v1 - v1 is for legacy EVAL only)
+      reward_variant: original
+      obs_norm: none
+      log_std_init: 0.0
+    seeds: [42, 43, 44]
+    budgets: [50000, 150000, 500000]
+
+  - name: revised_reward
+    description: "Only change: reward uses Huber x-loss + bounded terminal penalty."
+    cli:
+      env_version: v2
+      reward_variant: revised
+      obs_norm: none
+      log_std_init: 0.0
+    seeds: [42, 43, 44]
+    budgets: [50000, 150000, 500000]
+
+  - name: normalized_obs
+    description: "Only change: fixed-engineering observation normalization."
+    cli:
+      env_version: v2
+      reward_variant: original
+      obs_norm: fixed_engineering
+      log_std_init: 0.0
+    seeds: [42, 43, 44]
+    budgets: [50000, 150000, 500000]
+
+  - name: reduced_exploration
+    description: "Only change: initial log_std = -1.2 => std ~ 0.30 at start."
+    cli:
+      env_version: v2
+      reward_variant: original
+      obs_norm: none
+      log_std_init: -1.2
+    seeds: [42, 43, 44]
+    budgets: [50000, 150000, 500000]
+
+evaluation:
+  init_pitch_deg_list: [0.0, +3.0, -3.0, +5.0, -5.0]
+  episodes_per_scenario: 5
+  seed_eval: 123
+  model_selection_metric: precise_balance_pass_rate
+  reference_policy: LQR          # LQR must be reported in every table
+
+provenance:
+  env_source_rev: "see git tag milestone-2.1-baseline and 2.2a-baseline"
+  mujoco_version: "4.0.1"
+  python: "3.13.18"
+  sb3: "2.9.2"
+  gymnasium: "1.4.0"
+  torch: "2.15.0"
+  note: >
+    The control_original arm is the long-training reference. All other arms
+    must beat BOTH the LQR baseline and the control_original 500k checkpoint
+    on precise_balance_pass_rate to be considered successful.

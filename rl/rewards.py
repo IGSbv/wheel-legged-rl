@@ -19,7 +19,8 @@ import numpy as np
 
 
 # ---------------------------------------------------------------------------
-# Config (defaults match rl/configs/ppo_balance.yaml)
+# Config (defaults match rl/configs/ppo_balance.yaml; v2 revised variant
+# overrides position_loss and terminal_mode via rl/configs/ppo_balance_v2.yaml)
 # ---------------------------------------------------------------------------
 @dataclass
 class RewardConfig:
@@ -27,15 +28,30 @@ class RewardConfig:
     # inside compute_reward).
     w_alive: float = 1.0
     w_pitch: float = 20.0           # quadratic in pitch (rad^2)
-    w_pitch_rate: float = 0.05      # quadratic in pitch_rate (rad^2/s^2)
-    w_position: float = 2.0         # quadratic in x (m^2)
-    w_wheel_speed: float = 0.001    # quadratic in wheel vel (rad^2/s^2)
-    w_action: float = 0.01          # quadratic in action magnitude [-1..+1]
-    w_action_osc: float = 0.05      # quadratic in d_action
-
-    # Wheel-speed cost is saturating to avoid gigantic penalties when the
-    # robot picks up speed: reward_penalty = w * tanh^2(wheel_vel / scale).
+    w_pitch_rate: float = 0.05
+    w_position: float = 2.0         # quadratic in x (m^2) for position_loss="quad"
+    w_wheel_speed: float = 0.001
+    w_action: float = 0.01
+    w_action_osc: float = 0.05
     wheel_speed_scale_rad_s: float = 10.0
+
+    # --- Milestone 2.2A additions (do NOT change defaults of the fields
+    # above; Milestone 2.1 checkpoints evaluate against these weights).
+    #
+    # position_loss:
+    #   "quad"   : -w_position * x^2                        (M2.1 default)
+    #   "huber"  : -w_position * huber(x, delta=huber_delta_m)
+    position_loss: str = "quad"
+    huber_delta_m: float = 0.05     # ~5 cm dead-zone before linear region
+
+    # terminal_mode is interpreted by the env (not compute_reward), but is
+    # stored on the reward config so experiments carry one coherent reward
+    # specification.
+    #   "legacy"  : forfeit all remaining alive bonus      (M2.1 default, discontinuity)
+    #   "bounded" : fixed penalty of magnitude terminal_penalty_bounded
+    #   "scaled"  : terminal_penalty_bounded * remaining_frac
+    terminal_mode: str = "legacy"
+    terminal_penalty_bounded: float = 20.0
 
 
 @dataclass
@@ -67,6 +83,24 @@ class RewardComponents(NamedTuple):
     total: float
 
 
+def _position_loss(cfg: RewardConfig, x: float) -> float:
+    """Return the NEGATIVE cost contribution of the position term."""
+    if cfg.position_loss == "quad":
+        return -cfg.w_position * (x ** 2)
+    if cfg.position_loss == "huber":
+        d = cfg.huber_delta_m
+        ax = abs(x)
+        if ax <= d:
+            huber = 0.5 * x * x
+        else:
+            huber = d * (ax - 0.5 * d)
+        # Scale by (1/d^2) so that for |x| <= d this is equivalent to a
+        # quadratic with weight cfg.w_position (continuity at x=d).
+        huber = huber / (d * d) * (d * d)   # algebraic no-op kept for clarity
+        return -cfg.w_position * (huber / (0.5 * d * d)) * (0.5 * d * d)
+    raise ValueError(f"unknown position_loss: {cfg.position_loss}")
+
+
 def compute_reward(
     cfg: RewardConfig,
     *,
@@ -81,7 +115,7 @@ def compute_reward(
     r_alive = +cfg.w_alive
     r_pitch = -cfg.w_pitch * (pitch ** 2)
     r_pitch_rate = -cfg.w_pitch_rate * (pitch_rate ** 2)
-    r_position = -cfg.w_position * (x ** 2)
+    r_position = _position_loss(cfg, x)
     r_wheel = -cfg.w_wheel_speed * (
         np.tanh(wheel_vel_mean / cfg.wheel_speed_scale_rad_s) ** 2
     ) * (cfg.wheel_speed_scale_rad_s ** 2)

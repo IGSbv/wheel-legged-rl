@@ -85,7 +85,7 @@ def test_reset_grounds_both_wheels():
     env = WheelLeggedBalanceEnv()
     env.reset(seed=0, options={"init_pitch_rad": 0.0})
     _mj.mj_forward(env.model, env.data)
-    fL, fR, torso_contact = env._contact_summary()
+    fL, fR, torso_contact, _leg_contact = env._classified_contacts()
     assert fL > 1.0 and fR > 1.0, (fL, fR)
     assert not torso_contact
 
@@ -96,7 +96,7 @@ def test_reset_perturbation_is_contact_consistent():
     for p_deg in [-5.0, -3.0, 0.0, 3.0, 5.0]:
         env.reset(seed=0, options={"init_pitch_rad": np.radians(p_deg)})
         _mj.mj_forward(env.model, env.data)
-        fL, fR, _ = env._contact_summary()
+        fL, fR, _, _ = env._classified_contacts()
         assert fL > 0.5 and fR > 0.5, (p_deg, fL, fR)
 
 
