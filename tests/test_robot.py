@@ -111,9 +111,10 @@ def test_joint_axes_and_types(model: mujoco.MjModel):
             assert bool(model.jnt_limited[jid])
         elif "knee" in jname:
             lo, hi = model.jnt_range[jid]
-            # Milestone 1.5 tightened knee range from [-0.05, 2.5] to [-0.2, 2.2]
-            # to prevent reachable wheel-torso self-intersection.
-            assert lo == pytest.approx(-0.2) and hi == pytest.approx(2.2)
+            # Milestone 1.6 further tightened knee range to [-0.2, 1.6]
+            # after mj_geomDistance sweep confirmed [-0.2, 2.2] still allowed
+            # a reachable wheel<->torso intersection.
+            assert lo == pytest.approx(-0.2) and hi == pytest.approx(1.6)
             assert bool(model.jnt_limited[jid])
         elif "wheel" in jname:
             assert not bool(model.jnt_limited[jid]), "wheel should be unlimited"

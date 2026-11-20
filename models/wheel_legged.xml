@@ -55,11 +55,15 @@
     </default>
 
     <default class="knee">
-      <!-- Range tightened from [-0.05, 2.5] to [-0.2, 2.2]. The old upper bound
-           allowed the wheel to intersect the torso at hip=1.0, knee=2.5
-           (verified analytically). The new limits keep the wheel outside the
-           torso envelope across the entire reachable hip*knee product space. -->
-      <joint axis="0 1 0" range="-0.2 2.2" damping="0.6" armature="0.025" frictionloss="0.05"/>
+      <!-- Range tightened progressively:
+             Milestone 1   : [-0.05, 2.5]
+             Milestone 1.5 : [-0.2, 2.2]  (still allowed hidden wheel-torso overlap)
+             Milestone 1.6 : [-0.2, 1.6]  (feasible envelope verified by
+                                           mj_geomDistance sweep: with hip in
+                                           [-1.0,1.5] and knee <= 1.6, min
+                                           clearance = +4.56 mm at the corner
+                                           (hip=1.5, knee=1.6); >>10 mm elsewhere) -->
+      <joint axis="0 1 0" range="-0.2 1.6" damping="0.6" armature="0.025" frictionloss="0.05"/>
     </default>
 
     <default class="wheel">
@@ -88,7 +92,7 @@
         Iyy = 1/12 * m * (a^2 + c^2) = 1/12 * 5 * (0.30^2 + 0.12^2) = 0.04350
         Izz = 1/12 * m * (a^2 + b^2) = 1/12 * 5 * (0.30^2 + 0.20^2) = 0.05417
     -->
-    <body name="torso" pos="0 0 0.50815">
+    <body name="torso" pos="0 0 0.508020032191973">
       <freejoint name="root"/>
       <inertial pos="0 0 0" mass="5.0" diaginertia="0.02267 0.04350 0.05417"/>
       <geom name="torso_visual" class="visual" type="box" size="0.15 0.10 0.06" material="torso_mat"/>
@@ -145,12 +149,15 @@
   </worldbody>
 
   <!--
-    Contact excludes. Every exclusion is between two bodies that share a
-    mechanical joint, so their geoms overlap by construction at the joint
-    interface. No reachable self-contact is being suppressed. Wheel-torso is
-    excluded because the wheel is rigidly tied to the leg; contact between
-    them would mean the leg has intersected the torso, which is prevented by
-    the knee-range tightening above.
+    Contact excludes - Milestone 1.6 pruning.
+    Every remaining exclude is between two bodies that share a mechanical
+    joint, so their geoms overlap at the joint interface by construction.
+    The two torso<->wheel excludes present in Milestone 1.5 are REMOVED;
+    they were unjustified (the wheel is not joint-adjacent to the torso),
+    and with the tightened knee range (-0.2, 1.6] the wheel never
+    intersects the torso across the permitted joint envelope. This is
+    verified by tests/test_collision_clearance.py which fails if any
+    wheel-torso or lower_leg-torso configuration drops below 2 mm clearance.
   -->
   <contact>
     <exclude body1="torso" body2="upper_leg_left"/>
@@ -159,8 +166,6 @@
     <exclude body1="upper_leg_right" body2="lower_leg_right"/>
     <exclude body1="lower_leg_left" body2="wheel_left"/>
     <exclude body1="lower_leg_right" body2="wheel_right"/>
-    <exclude body1="torso" body2="wheel_left"/>
-    <exclude body1="torso" body2="wheel_right"/>
   </contact>
 
   <actuator>
@@ -191,9 +196,18 @@
     Milestone 1 tests but are NOT grounded poses.
   -->
   <keyframe>
+    <!-- balanced_ready: Milestone 1.6 corrected to a true dynamic equilibrium.
+         With torso z = 0.50802, the wheels penetrate 0.22 mm and the soft
+         contact produces Fn_total = 78.48 N = mg exactly. The remaining
+         residual (balance of knee gravity torque) is absorbed by the
+         controller's feedforward tau_knee_FF = -2.6332 Nm. All qacc
+         components drop to O(1e-9) rad/s^2 at t=0 with that feedforward,
+         vs. O(10) rad/s^2 in Milestone 1.5. Derivation: scripts/equilibrium_probe.py
+         (3-variable Newton search). -->
     <key name="balanced_ready"
-         qpos="0 0 0.50815  1 0 0 0  -0.5 0.9187 0.0  -0.5 0.9187 0.0"
-         qvel="0 0 0 0 0 0  0 0 0  0 0 0"/>
+         qpos="0 0 0.508020032191973  1 0 0 0  -0.5 0.9187 0.0  -0.5 0.9187 0.0"
+         qvel="0 0 0 0 0 0  0 0 0  0 0 0"
+         ctrl="-0.001332656511847 -2.633223492765318 0  -0.001332656511847 -2.633223492765318 0"/>
     <key name="standing_ready"
          qpos="0 0 0.55  1 0 0 0  0.30 0.60 0.0  0.30 0.60 0.0"
          qvel="0 0 0 0 0 0  0 0 0  0 0 0"/>
