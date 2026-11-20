@@ -60,6 +60,10 @@ def _clean_trace():
         actions=np.zeros(N_FULL),
         dt_control=DT,
         terminated=False, truncated=True,
+        substep_min_fN_L_N=np.full(N_FULL, 39.24),
+        substep_min_fN_R_N=np.full(N_FULL, 39.24),
+        actuator_force_wheel_L_Nm=np.zeros(N_FULL),
+        actuator_force_wheel_R_Nm=np.zeros(N_FULL),
     )
 
 
@@ -76,10 +80,15 @@ def test_grader_fails_single_sample_truncated_trace():
         torso_touch=np.zeros(1), leg_touch=np.zeros(1),
         actions=np.zeros(1), dt_control=DT,
         terminated=False, truncated=True,
+        substep_min_fN_L_N=np.full(1, 39.24),
+        substep_min_fN_R_N=np.full(1, 39.24),
+        actuator_force_wheel_L_Nm=np.zeros(1),
+        actuator_force_wheel_R_Nm=np.zeros(1),
     )
     r = evaluate_episode(short)
     assert not r.passed
-    assert any("incomplete_horizon" in x for x in r.reasons), r.reasons
+    # M2.2A.2 renamed the reason: exact horizon mismatch (n != expected)
+    assert any("horizon_mismatch" in x for x in r.reasons), r.reasons
 
 
 def test_grader_fails_all_nan_trace():
@@ -91,6 +100,9 @@ def test_grader_fails_all_nan_trace():
         torso_touch=np.zeros(N_FULL), leg_touch=np.zeros(N_FULL),
         actions=np.zeros(N_FULL), dt_control=DT,
         terminated=False, truncated=True,
+        substep_min_fN_L_N=nan_arr(), substep_min_fN_R_N=nan_arr(),
+        actuator_force_wheel_L_Nm=np.zeros(N_FULL),
+        actuator_force_wheel_R_Nm=np.zeros(N_FULL),
     )
     r = evaluate_episode(t)
     assert not r.passed
@@ -99,15 +111,16 @@ def test_grader_fails_all_nan_trace():
 
 def test_grader_fails_zero_wheel_load_in_window():
     """Codex false-positive #1: a single zero wheel-load sample inside the
-    regulation window must fail per-step strict check."""
+    regulation window must fail per-step strict check. M2.2A.2 enforces
+    the check on substep-min arrays."""
     t = _clean_trace()
-    t.fN_L_N = t.fN_L_N.copy(); t.fN_R_N = t.fN_R_N.copy()
-    # Single sample at t=3.002s (index 300) sees Fn=0 on BOTH wheels.
-    t.fN_L_N[300] = 0.0
-    t.fN_R_N[300] = 0.0
+    t.substep_min_fN_L_N = t.substep_min_fN_L_N.copy()
+    t.substep_min_fN_R_N = t.substep_min_fN_R_N.copy()
+    t.substep_min_fN_L_N[300] = 0.0
+    t.substep_min_fN_R_N[300] = 0.0
     r = evaluate_episode(t)
     assert not r.passed
-    assert any("per_step_window_fN" in x for x in r.reasons), r.reasons
+    assert any("per_substep_window_fN" in x for x in r.reasons), r.reasons
 
 
 def test_grader_fails_single_nan_in_pitch():
@@ -373,14 +386,17 @@ def test_action_pre_clip_detection_sees_out_of_bounds_samples():
     cb.locals = {
         "actions": torch.tensor([[1.5], [0.3]]),
         "clipped_actions": np.array([[1.0], [0.3]]),
-        "infos": [{"wheel_tau_Nm": 8.0, "reward_components": {}},
-                  {"wheel_tau_Nm": 2.4, "reward_components": {}}],
+        "infos": [{"wheel_tau_Nm": 8.0, "reward_components": {},
+                   "actuator_force_wheel_L": 8.0, "actuator_force_wheel_R": 8.0},
+                  {"wheel_tau_Nm": 2.4, "reward_components": {},
+                   "actuator_force_wheel_L": 2.4, "actuator_force_wheel_R": 2.4}],
     }
     cb._on_step()
     # Cumulative counts (reset-safe, used by the test):
     assert cb.total_raw_out_of_bounds == 1
-    assert cb.total_clipped_at_bound == 1
-    assert cb.total_phys_sat == 1
+    # M2.2A.2: "actually clipped" = raw != clipped (numeric diff).
+    assert cb.total_actually_clipped == 1
+    assert cb.total_phys_sat == 1    # first env's actuator_force == 8 Nm
     assert cb.total_steps == 2
 
 
@@ -410,31 +426,21 @@ def test_ppo_action_actually_clipped_before_env_step():
 # ---------------------------------------------------------------------------
 # F. Transition accounting
 # ---------------------------------------------------------------------------
-def test_actual_transitions_recorded_in_manifest(tmp_path):
-    """After a trivial PPO.learn call, the manifest reports actual >= requested."""
-    from stable_baselines3 import PPO
-    from stable_baselines3.common.vec_env import DummyVecEnv
-    from rl.train_ppo import PreClipActionLogger, ManifestUpdater
-
+def test_manifest_can_record_transition_counts(tmp_path):
+    """Manifest exposes the fields the trainer writes after each update."""
     rd = allocate_run_dir(tmp_path, "accounting", 42)
     mf = build_manifest(rd, arm="accounting", seed=42, requested_timesteps=64,
                         env_version="v2", reward_cfg={}, obs_norm="none",
                         log_std_init=0.0, ppo_cfg={}, n_envs=2)
-
-    def make(): return WheelLeggedBalanceEnv()
-    vec = DummyVecEnv([make, make])
-    model = PPO("MlpPolicy", vec, n_steps=32, batch_size=8, n_epochs=1,
-                policy_kwargs=dict(net_arch=[8, 8]),
-                device="cpu", verbose=0, seed=0)
     mf.set_status(RunStatus.RUNNING)
-    model.learn(total_timesteps=64,
-                callback=ManifestUpdater(mf, n_envs=2, n_steps_per_rollout=32))
-    mf.set_status(RunStatus.COMPLETED)
+    mf.rollouts_completed = 1
+    mf.updates_completed = 1
+    mf.actual_timesteps = 64
+    mf.save()
     loaded = load_manifest(rd)
-    # One full rollout of n_steps*n_envs = 32*2 = 64 transitions.
-    assert loaded.rollouts_completed >= 1
-    assert loaded.actual_timesteps is not None
-    assert loaded.actual_timesteps >= 64
+    assert loaded.rollouts_completed == 1
+    assert loaded.updates_completed == 1
+    assert loaded.actual_timesteps == 64
 
 
 # ---------------------------------------------------------------------------

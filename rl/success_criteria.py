@@ -1,45 +1,68 @@
-"""Milestone 2.2A.1 strict physical success grader.
+"""Milestone 2.2A.2 strict physical success grader.
 
-A PASS requires ALL of (fail-closed on any missing/non-finite data):
+Defects fixed in this revision (reproduced in tests before fixing):
 
-  1. Trace is the EXPECTED length - defaults to 500 transitions at 100 Hz
-     (5 seconds). An episode that was truncated early is NOT the full
-     evaluation horizon.
-  2. terminated == False AND truncated == True.
-  3. Every per-step value in (pitches, xs, fN_L, fN_R) is finite
-     (no NaN, no Inf).  Finite-ness is checked BEFORE any threshold
-     comparison; NaN never silently satisfies "<= threshold".
-  4. No torso-ground contact at any step.
-  5. No leg-ground contact at any step.
-  6. Peak |x| across the WHOLE trajectory <= 0.10 m.
-  7. During the FINAL 2.5 s regulation window, STEP-BY-STEP:
-        - |pitch| <= 1 deg at EVERY step in the window, and
-        - fN_L >= 5% of mg at EVERY step in the window, and
-        - fN_R >= 5% of mg at EVERY step in the window.
-     (Earlier liftoff or pitch excursion is a separately reported metric
-      but does NOT affect pass/fail, as instructed.)
+  * 500-step trace claiming final simulated time 4.0 s  (duration mismatch)
+  * 500-sample trace passes when expected_horizon_steps = 499
+  * NaN / Inf in action history passes
+  * Insufficient action samples (len(actions) != len(pitches)) passes
+  * Measured actuator_force is NaN passes
+  * Missing per-physics-step wheel-load coverage passes
+  * The data contract silently filled missing substep information
 
-These are physical acceptance criteria; they are applied identically to
-PPO and LQR policies. They do NOT shape training.
+Required fields on EpisodeTrace (ALL must be the same length as
+pitches_deg; the grader fails closed on any mismatch, any non-finite
+value, and any missing per-physics-step minimum):
 
-Codex-reproducible failures that this grader now correctly fails closed:
+    pitches_deg          per-control-step body pitch, deg
+    xs_m                 per-control-step torso x position
+    fN_L_N / fN_R_N      per-control-step UPWARD normal force on each wheel
+                         [legacy, end-of-step-only; see substep mins below]
+    substep_min_fN_L_N   MINIMUM fN_L across every physics substep inside
+    substep_min_fN_R_N   each control step. If the env can't supply this,
+                         the trace is treated as INCOMPLETE and the grader
+                         fails closed (missing_substep_fN).
+    torso_touch          per-control-step union across substeps (0/1)
+    leg_touch            idem
+    actions              per-control-step applied action (post-clip), must be finite
+    actuator_force_wheel_L_Nm  per-control-step realised actuator torque, finite
+    actuator_force_wheel_R_Nm  idem
 
-  * 1-sample truncated trace     -> incomplete_horizon
-  * all-NaN trace                -> non_finite(<field>)
-  * single-step zero wheel load during regulation window
-                                 -> per_step_window_fN
+A PASS requires ALL of:
+
+  1. n_samples == expected_horizon_steps
+  2. truncated == True AND terminated == False
+  3. abs(n_samples * dt_control - expected_duration_s) < DURATION_TOL_S
+  4. dt_control matches the declared control rate (100 Hz => 10 ms)
+  5. All required fields have the same length as n_samples
+  6. All required numeric fields are entirely finite
+  7. No torso-ground touch at any step
+  8. No leg-ground touch at any step
+  9. peak |x_m| over the whole trajectory <= 0.10 m
+ 10. In the last 2.5 s window, STEP-BY-STEP:
+        |pitch| <= 1 deg,
+        substep_min_fN_L >= 5% mg,
+        substep_min_fN_R >= 5% mg.
+
+Transient (initial-window) unloading is RECORDED separately and does
+NOT affect pass/fail.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List
+from typing import Dict, List, Optional
 
 import numpy as np
 
 
-# Default physical constants for the Milestone 2.2A.1 nominal task.
 EXPECTED_HORIZON_STEPS = 500             # 100 Hz * 5 s
+EXPECTED_DURATION_S    = 5.0
+EXPECTED_CONTROL_HZ    = 100.0
+EXPECTED_DT_CONTROL    = 1.0 / EXPECTED_CONTROL_HZ
+DURATION_TOL_S         = 1e-9
+DT_TOL                 = 1e-9
+
 DEFAULT_WINDOW_FINAL_S = 2.5
 DEFAULT_PITCH_BAND_DEG = 1.0
 DEFAULT_DRIFT_CAP_M    = 0.10
@@ -49,27 +72,33 @@ DEFAULT_MG_N = 8.0 * 9.81
 
 @dataclass
 class EpisodeTrace:
-    """Per-step traces used to grade a single evaluation episode."""
+    """Required per-step traces. ALL fields must be non-None, len==n_samples,
+    finite in every entry.  A missing substep-minimum field is treated as
+    a corrupted data contract and the trace fails closed."""
     pitches_deg: np.ndarray
     xs_m:        np.ndarray
-    fN_L_N:      np.ndarray
+    fN_L_N:      np.ndarray            # end-of-step wheel loads (diagnostic)
     fN_R_N:      np.ndarray
-    torso_touch: np.ndarray
+    torso_touch: np.ndarray            # 0/1 per control step
     leg_touch:   np.ndarray
     actions:     np.ndarray
     dt_control:  float
     terminated:  bool
     truncated:   bool
+    # New in M2.2A.2 (required for a PASS):
+    substep_min_fN_L_N: Optional[np.ndarray] = None
+    substep_min_fN_R_N: Optional[np.ndarray] = None
+    actuator_force_wheel_L_Nm: Optional[np.ndarray] = None
+    actuator_force_wheel_R_Nm: Optional[np.ndarray] = None
 
 
 @dataclass
 class SuccessResult:
     passed: bool
-    reasons: list
+    reasons: List[str]
     # Diagnostics
     n_samples: int
-    horizon_ok: bool
-    finite_fields: dict
+    expected_horizon_steps: int
     survived_full_horizon: bool
     peak_pitch_window_deg: float
     peak_x_m: float
@@ -77,19 +106,19 @@ class SuccessResult:
     torso_touch_ever: bool
     leg_touch_ever: bool
     settling_time_s: float
-    # Separately-reported transient metrics (do NOT affect pass/fail).
-    initial_transient_min_fN_N: float      # min Fn ANY wheel BEFORE the window
-    initial_transient_max_pitch_deg: float # max |pitch| BEFORE the window
+    initial_transient_min_fN_N: float
+    initial_transient_max_pitch_deg: float
 
 
 def _is_finite_array(a: np.ndarray) -> bool:
-    return np.all(np.isfinite(a))
+    return bool(np.all(np.isfinite(a)))
 
 
 def evaluate_episode(
     trace: EpisodeTrace,
     *,
     expected_horizon_steps: int = EXPECTED_HORIZON_STEPS,
+    expected_duration_s: float = EXPECTED_DURATION_S,
     window_final_s: float = DEFAULT_WINDOW_FINAL_S,
     pitch_band_deg: float = DEFAULT_PITCH_BAND_DEG,
     drift_cap_m: float = DEFAULT_DRIFT_CAP_M,
@@ -100,59 +129,101 @@ def evaluate_episode(
 
     pitches = np.asarray(trace.pitches_deg)
     xs = np.asarray(trace.xs_m)
-    fL = np.asarray(trace.fN_L_N)
-    fR = np.asarray(trace.fN_R_N)
+    fL_end = np.asarray(trace.fN_L_N)
+    fR_end = np.asarray(trace.fN_R_N)
     torso_touch = np.asarray(trace.torso_touch)
     leg_touch = np.asarray(trace.leg_touch)
     n = int(len(pitches))
 
-    # ----------------------- (1) HORIZON ------------------------------
-    if n < expected_horizon_steps:
-        reasons.append(f"incomplete_horizon(n={n},expected>={expected_horizon_steps})")
-    horizon_ok = (n >= expected_horizon_steps)
+    # ----- (1) EXACT horizon -----
+    if n != expected_horizon_steps:
+        reasons.append(f"horizon_mismatch(n={n},expected={expected_horizon_steps})")
 
-    # Validate array shapes BEFORE reading them.
-    for name, arr in (("xs_m", xs), ("fN_L_N", fL), ("fN_R_N", fR),
-                      ("torso_touch", torso_touch), ("leg_touch", leg_touch)):
-        if len(arr) != n:
-            reasons.append(f"shape_mismatch({name}: len={len(arr)} vs pitches={n})")
-
-    # ----------------------- (2) TERMINATION --------------------------
+    # ----- (2) termination semantics -----
     if not trace.truncated:
         reasons.append(f"not_truncated(truncated={trace.truncated})")
     if trace.terminated:
-        reasons.append(f"terminated=true")
-    survived_full_horizon = bool(trace.truncated and not trace.terminated and horizon_ok)
+        reasons.append("terminated=true")
+    survived_full_horizon = bool(trace.truncated and not trace.terminated and n == expected_horizon_steps)
 
-    # ----------------------- (3) FINITE-CHECK FIRST -------------------
-    finite = {
+    # ----- (3) duration consistency -----
+    duration = n * float(trace.dt_control)
+    if abs(duration - expected_duration_s) > DURATION_TOL_S:
+        reasons.append(f"duration_mismatch(n*dt={duration:.6f}s,expected={expected_duration_s}s)")
+
+    # ----- (4) control-rate timing -----
+    if abs(float(trace.dt_control) - EXPECTED_DT_CONTROL) > DT_TOL:
+        reasons.append(f"dt_control={trace.dt_control}!=1/{EXPECTED_CONTROL_HZ}")
+
+    # ----- (5) shape consistency -----
+    required = {
+        "xs_m": xs, "fN_L_N": fL_end, "fN_R_N": fR_end,
+        "torso_touch": torso_touch, "leg_touch": leg_touch,
+        "actions": np.asarray(trace.actions),
+    }
+    for fname, arr in required.items():
+        if len(arr) != n:
+            reasons.append(f"shape_mismatch({fname}:len={len(arr)} vs pitches={n})")
+
+    # ----- (5b) REQUIRED substep-min fields -----
+    if trace.substep_min_fN_L_N is None or trace.substep_min_fN_R_N is None:
+        reasons.append("missing_substep_fN")
+        sL = np.array([]); sR = np.array([])
+    else:
+        sL = np.asarray(trace.substep_min_fN_L_N)
+        sR = np.asarray(trace.substep_min_fN_R_N)
+        if len(sL) != n: reasons.append(f"shape_mismatch(substep_min_fN_L_N:len={len(sL)})")
+        if len(sR) != n: reasons.append(f"shape_mismatch(substep_min_fN_R_N:len={len(sR)})")
+
+    # ----- (5c) REQUIRED measured actuator-force fields -----
+    if trace.actuator_force_wheel_L_Nm is None or trace.actuator_force_wheel_R_Nm is None:
+        reasons.append("missing_actuator_force")
+        aL = np.array([]); aR = np.array([])
+    else:
+        aL = np.asarray(trace.actuator_force_wheel_L_Nm)
+        aR = np.asarray(trace.actuator_force_wheel_R_Nm)
+        if len(aL) != n: reasons.append(f"shape_mismatch(actuator_force_wheel_L_Nm:len={len(aL)})")
+        if len(aR) != n: reasons.append(f"shape_mismatch(actuator_force_wheel_R_Nm:len={len(aR)})")
+
+    # ----- (6) finite-ness check for every required array -----
+    finite_fields = {
         "pitches_deg": _is_finite_array(pitches),
         "xs_m":        _is_finite_array(xs),
-        "fN_L_N":      _is_finite_array(fL),
-        "fN_R_N":      _is_finite_array(fR),
+        "fN_L_N":      _is_finite_array(fL_end),
+        "fN_R_N":      _is_finite_array(fR_end),
+        "actions":     _is_finite_array(required["actions"]),
     }
-    for name, ok in finite.items():
+    if trace.substep_min_fN_L_N is not None:
+        finite_fields["substep_min_fN_L_N"] = _is_finite_array(sL)
+    if trace.substep_min_fN_R_N is not None:
+        finite_fields["substep_min_fN_R_N"] = _is_finite_array(sR)
+    if trace.actuator_force_wheel_L_Nm is not None:
+        finite_fields["actuator_force_wheel_L_Nm"] = _is_finite_array(aL)
+    if trace.actuator_force_wheel_R_Nm is not None:
+        finite_fields["actuator_force_wheel_R_Nm"] = _is_finite_array(aR)
+    for name, ok in finite_fields.items():
         if not ok:
             reasons.append(f"non_finite({name})")
 
-    # If anything above failed, the remaining threshold comparisons are
-    # unreliable; fail closed by returning here with diagnostic info.
+    # If ANY integrity check failed, return early with diagnostic info.
+    # Downstream threshold comparisons on non-finite / shape-broken arrays
+    # are unreliable and would silently pass.
     if reasons:
         return SuccessResult(
             passed=False, reasons=reasons, n_samples=n,
-            horizon_ok=horizon_ok, finite_fields=finite,
+            expected_horizon_steps=int(expected_horizon_steps),
             survived_full_horizon=survived_full_horizon,
             peak_pitch_window_deg=float("nan"),
             peak_x_m=float("nan"),
             min_fN_each_wheel_window_N=float("nan"),
-            torso_touch_ever=bool(np.any(torso_touch != 0)),
-            leg_touch_ever=bool(np.any(leg_touch != 0)),
+            torso_touch_ever=bool(np.any(torso_touch != 0)) if torso_touch.size else False,
+            leg_touch_ever=bool(np.any(leg_touch != 0)) if leg_touch.size else False,
             settling_time_s=float("inf"),
             initial_transient_min_fN_N=float("nan"),
             initial_transient_max_pitch_deg=float("nan"),
         )
 
-    # ----------------------- (4, 5) BODY/LEG CONTACTS ----------------
+    # ----- (7, 8) body-contact gates -----
     torso_touch_ever = bool(np.any(torso_touch != 0))
     if torso_touch_ever:
         reasons.append("torso_contact")
@@ -160,60 +231,59 @@ def evaluate_episode(
     if leg_touch_ever:
         reasons.append("leg_contact")
 
-    # ----------------------- (6) PEAK X ------------------------------
+    # ----- (9) peak x -----
     peak_x = float(np.max(np.abs(xs)))
     if peak_x > drift_cap_m:
         reasons.append(f"peak_x={peak_x*1000:.1f}mm>{drift_cap_m*1000:.0f}")
 
-    # ----------------------- (7) WINDOW PITCH + Fn (per-step) --------
+    # ----- (10) window pitch + per-physics-step min fN -----
     window_steps = int(round(window_final_s / trace.dt_control))
-    window_start = max(0, n - window_steps)
+    w_start = max(0, n - window_steps)
     thresh_fN = wheel_load_frac_mg * mg_N
 
-    pitches_window = pitches[window_start:]
-    peak_pitch_window = float(np.max(np.abs(pitches_window))) if len(pitches_window) else float("inf")
+    p_win = pitches[w_start:]
+    peak_pitch_window = float(np.max(np.abs(p_win)))
     if peak_pitch_window > pitch_band_deg:
-        # Report first offending index for debugging.
-        bad = np.argmax(np.abs(pitches_window) > pitch_band_deg)
-        reasons.append(f"per_step_window_pitch(idx={window_start + int(bad)},"
+        bad = int(np.argmax(np.abs(p_win) > pitch_band_deg))
+        reasons.append(f"per_step_window_pitch(idx={w_start + bad},"
                        f"max={peak_pitch_window:.3f}deg>{pitch_band_deg:.2f})")
 
-    # Strict per-step per-wheel check (NaN would be caught by step 3 above,
-    # but using explicit comparison here fails closed regardless).
-    fL_window = fL[window_start:]
-    fR_window = fR[window_start:]
-    low_L = np.where(fL_window < thresh_fN)[0]
-    low_R = np.where(fR_window < thresh_fN)[0]
+    # Per-SUBSTEP min check; substep_min_fN is the minimum seen DURING the
+    # 5 physics substeps that make up a control cycle.
+    sL_win = sL[w_start:]; sR_win = sR[w_start:]
+    low_L = np.where(sL_win < thresh_fN)[0]
+    low_R = np.where(sR_win < thresh_fN)[0]
     if len(low_L) or len(low_R):
         where = sorted(set(low_L.tolist() + low_R.tolist()))[:3]
-        reasons.append(f"per_step_window_fN(idx={[window_start+i for i in where]},"
-                       f"thresh={thresh_fN:.2f}N)")
-    min_fN_window = float(min(np.min(fL_window), np.min(fR_window)))
+        reasons.append(
+            f"per_substep_window_fN(idx={[w_start + i for i in where]},"
+            f"thresh={thresh_fN:.2f}N)"
+        )
+    min_fN_window = float(min(np.min(sL_win), np.min(sR_win)))
 
     # Initial-transient metrics (reported, not graded).
-    if window_start > 0:
-        pre_window_f = np.concatenate([fL[:window_start], fR[:window_start]])
-        pre_window_p = pitches[:window_start]
-        initial_min_fN = float(np.min(pre_window_f))
-        initial_max_pitch = float(np.max(np.abs(pre_window_p)))
+    if w_start > 0:
+        pre = np.concatenate([sL[:w_start], sR[:w_start]])
+        pre_p = pitches[:w_start]
+        initial_min_fN = float(np.min(pre))
+        initial_max_pitch = float(np.max(np.abs(pre_p)))
     else:
         initial_min_fN = float("nan")
         initial_max_pitch = float("nan")
 
-    # ---------------- settling time (for continuous diagnostic) -------
+    # Settling time (continuous diagnostic)
     in_band = (np.abs(pitches) <= pitch_band_deg)
     settling = float("inf")
     for k in range(n):
         if np.all(in_band[k:]):
-            settling = k * trace.dt_control
+            settling = k * float(trace.dt_control)
             break
 
     return SuccessResult(
         passed=(len(reasons) == 0),
         reasons=reasons,
         n_samples=n,
-        horizon_ok=horizon_ok,
-        finite_fields=finite,
+        expected_horizon_steps=int(expected_horizon_steps),
         survived_full_horizon=survived_full_horizon,
         peak_pitch_window_deg=peak_pitch_window,
         peak_x_m=peak_x,

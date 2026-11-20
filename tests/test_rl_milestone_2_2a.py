@@ -274,6 +274,10 @@ def test_success_grader_passes_on_clean_episode():
         torso_touch=np.zeros(n), leg_touch=np.zeros(n),
         actions=np.zeros(n), dt_control=dt,
         terminated=False, truncated=True,
+        substep_min_fN_L_N=np.full(n, 39.24),
+        substep_min_fN_R_N=np.full(n, 39.24),
+        actuator_force_wheel_L_Nm=np.zeros(n),
+        actuator_force_wheel_R_Nm=np.zeros(n),
     )
     r = evaluate_episode(trace)
     assert r.passed, r.reasons
@@ -288,6 +292,10 @@ def test_success_grader_fails_on_torso_contact():
         torso_touch=torso, leg_touch=np.zeros(n),
         actions=np.zeros(n), dt_control=dt,
         terminated=False, truncated=True,
+        substep_min_fN_L_N=np.full(n, 39.24),
+        substep_min_fN_R_N=np.full(n, 39.24),
+        actuator_force_wheel_L_Nm=np.zeros(n),
+        actuator_force_wheel_R_Nm=np.zeros(n),
     )
     r = evaluate_episode(trace)
     assert not r.passed and any("torso" in x for x in r.reasons)
@@ -302,6 +310,10 @@ def test_success_grader_fails_on_pitch_window_violation():
         torso_touch=np.zeros(n), leg_touch=np.zeros(n),
         actions=np.zeros(n), dt_control=dt,
         terminated=False, truncated=True,
+        substep_min_fN_L_N=np.full(n, 39.24),
+        substep_min_fN_R_N=np.full(n, 39.24),
+        actuator_force_wheel_L_Nm=np.zeros(n),
+        actuator_force_wheel_R_Nm=np.zeros(n),
     )
     r = evaluate_episode(trace)
     # M2.2A.1 grader renamed the reason tag to "per_step_window_pitch"

@@ -1,34 +1,55 @@
-"""Milestone 2.2A.1 PPO training with full experiment-integrity plumbing.
+"""Milestone 2.2A.2 PPO training with POST-UPDATE selection pipeline.
 
-Fixes vs. Milestone 2.2A:
+Pipeline (per run):
 
-  * Collision-safe run directories (uuid4 suffix; mkdir(exist_ok=False)).
-  * Explicit manifest with status machine
-    CREATED -> RUNNING -> {COMPLETED, FAILED, INTERRUPTED}.
-  * Pre-clipping Gaussian action telemetry via a minimally invasive
-    callback that reads `self.locals["actions"]` (raw torch tensor from
-    the policy) and `self.locals["clipped_actions"]` (numpy sent to env).
-  * Exact transition accounting: requested_timesteps vs actual_timesteps,
-    plus rollouts_completed and updates_completed; checkpoint-at-boundary.
-  * Normalization pairing: when obs_norm=vec_normalize the VecNormalize
-    artifact is saved next to each checkpoint; its path is pinned in
-    the manifest so the evaluator can verify compatibility.
-  * Reward-arm attribution: the `--reward-variant revised` shortcut is
-    REMOVED. Use the single-factor flags (--terminal-mode / --obs-norm /
-    --log-std-init / --position-loss) one at a time.
+  1. Resolve CLI overrides into an effective frozen configuration.
+  2. Allocate a collision-safe run directory and create the manifest.
+  3. Build the training env (DummyVecEnv, optionally wrapped in
+     FixedEngineeringObsWrapper or VecNormalize).
+  4. UPDATE LOOP:
+        for each of N planned optimizer updates:
+            model.learn(total_timesteps = n_envs * n_steps_per_rollout,
+                        reset_num_timesteps = (update_idx == 0))
+            # PPO's learn() does collect_rollouts() AND train().  At this
+            # point a FULL optimizer update is complete.
+            if update_idx in checkpoint_schedule:
+                save_post_update_checkpoint(...)    # with .meta.json
+  5. Save a final post-update checkpoint.
+  6. Build an eval env (independent from training, same config).
+  7. Score every saved candidate on the held-out v2 suite (15 states).
+  8. Run the physical ranking (rl.checkpoint_selection); write selection
+     report.
+  9. Copy the chosen checkpoint to <run>/best/model.zip, with its
+     meta.json and (if applicable) its paired VecNormalize pkl.
+ 10. Mark manifest COMPLETED.
+
+Signals: SIGINT/SIGTERM mark the run INTERRUPTED and exit.
+Any other exception marks the run FAILED (including message) and re-raises.
+
+Telemetry definition fixes:
+
+  * env/env_step_action_clip_frac now = fraction of samples where
+    clipped_action != raw_action (any numeric difference), NOT a
+    distance to the boundary.
+  * env/physical_sat_frac now = fraction of steps where
+    |actuator_force| == MAX_WHEEL_TORQUE, not where |commanded torque| ==.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
 import os
+import shutil
 import signal
 import sys
 import time
+import traceback
 from dataclasses import asdict
 from pathlib import Path
-from typing import Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 import yaml
@@ -41,23 +62,33 @@ sys.path.insert(0, str(REPO))
 import gymnasium as gym
 import torch
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import CheckpointCallback, BaseCallback
+from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from rl.envs import WheelLeggedBalanceEnv, EnvConfig
 from rl.rewards import RewardConfig, TerminationConfig
 from rl.normalization import apply_fixed_engineering
+from rl.heldout_suite import heldout_v2_states, HELDOUT_SUITE_V2_FINGERPRINT
+from rl.heldout_rollout import run_heldout_episode
+from rl.success_criteria import evaluate_episode
+from rl.checkpoint_selection import (
+    CheckpointScore, rank_checkpoints, select_best_checkpoint, write_selection_report,
+)
+from rl.checkpoint_metadata import (
+    write_metadata, enforce_pairing, effective_config_hash, PIPELINE_REVISION,
+)
 from rl.manifest import (
     RunManifest, RunStatus, build_manifest, allocate_run_dir,
 )
 
 
 DEFAULT_CFG_PATH = REPO / "rl" / "configs" / "ppo_balance.yaml"
+MAX_WHEEL_TORQUE = 8.0
 
 
 # ---------------------------------------------------------------------------
-# Fixed-engineering obs wrapper (unchanged from M2.2A)
+# FixedEngineeringObsWrapper (unchanged)
 # ---------------------------------------------------------------------------
 class FixedEngineeringObsWrapper(gym.Wrapper):
     def reset(self, **kwargs):
@@ -70,37 +101,21 @@ class FixedEngineeringObsWrapper(gym.Wrapper):
 
 
 # ---------------------------------------------------------------------------
-# Callback: rich logging + PRE-clipping action telemetry
+# Callback: per-rollout telemetry (M2.2A.2 definition fixes)
 # ---------------------------------------------------------------------------
 class PreClipActionLogger(BaseCallback):
-    """Read raw Gaussian actions (`self.locals['actions']`) BEFORE SB3's
-    internal clip-to-action-space, and compare them to the clipped actions
-    SB3 actually sends to env.step (`self.locals['clipped_actions']`).
-
-    Emits:
-      policy/gaussian_clip_frac    - fraction of raw samples with |a|>1
-      env/env_step_action_clip_frac- fraction of env commands with |a|=1
-                                     (should be 0 if the Gaussian never
-                                      touched the boundary; non-zero means
-                                      SB3 is clipping actions on our behalf)
-      env/physical_sat_frac        - fraction of applied torques at +/-8 Nm
-    """
-
     def __init__(self):
         super().__init__()
-        # Cumulative counters that PERSIST across rollouts (surviveable by tests
-        # and training reports). Per-rollout buffers below are reset on
-        # _on_rollout_end for TB logging.
         self.total_steps = 0
         self.total_raw_out_of_bounds = 0
-        self.total_clipped_at_bound = 0
-        self.total_phys_sat = 0
+        self.total_actually_clipped = 0       # raw != clipped (numeric difference)
+        self.total_phys_sat = 0               # measured actuator_force at limit
         self._reset()
 
     def _reset(self):
         self.n = 0
         self.raw_out_of_bounds = 0
-        self.clipped_at_bound = 0
+        self.actually_clipped = 0
         self.phys_sat = 0
         self.comp = {k: [] for k in
                      ("alive","pitch","pitch_rate","position","wheel_speed","action","action_osc")}
@@ -110,8 +125,6 @@ class PreClipActionLogger(BaseCallback):
         self.terminal_count = 0
 
     def _on_step(self) -> bool:
-        # self.locals["actions"]        : torch tensor, raw sampled actions (n_envs, act_dim)
-        # self.locals["clipped_actions"]: numpy array,  what env.step received
         raw = self.locals.get("actions")
         clipped = self.locals.get("clipped_actions")
         if raw is not None:
@@ -125,15 +138,24 @@ class PreClipActionLogger(BaseCallback):
             self.raw_out_of_bounds += oob
             self.total_steps += size
             self.total_raw_out_of_bounds += oob
-        if clipped is not None:
-            cl = np.asarray(clipped)
-            at_b = int(np.sum(np.abs(cl) >= 0.999))
-            self.clipped_at_bound += at_b
-            self.total_clipped_at_bound += at_b
+            if clipped is not None:
+                cl = np.asarray(clipped, dtype=raw_np.dtype)
+                # "Actually clipped" means SB3 REPLACED the raw value, not
+                # that the clipped value is near the action-space boundary.
+                # Tolerance 1e-6 absorbs float32/float64 dtype-crossing noise
+                # without confusing a genuine clip (which changes the value
+                # by orders of magnitude more than that).
+                diff = int(np.sum(np.abs(raw_np - cl) > 1e-6))
+                self.actually_clipped += diff
+                self.total_actually_clipped += diff
 
         infos = self.locals.get("infos", [])
         for info in infos:
-            if abs(info.get("wheel_tau_Nm", 0.0)) >= 7.999:
+            # Fix: physical saturation is measured on actuator_force, not on
+            # the commanded wheel torque.
+            af_L = abs(float(info.get("actuator_force_wheel_L", 0.0)))
+            af_R = abs(float(info.get("actuator_force_wheel_R", 0.0)))
+            if af_L >= MAX_WHEEL_TORQUE - 1e-6 or af_R >= MAX_WHEEL_TORQUE - 1e-6:
                 self.phys_sat += 1
                 self.total_phys_sat += 1
             comps = info.get("reward_components")
@@ -154,14 +176,12 @@ class PreClipActionLogger(BaseCallback):
             return
         if self.n > 0:
             log.record("policy/gaussian_clip_frac", self.raw_out_of_bounds / self.n)
-            log.record("env/env_step_action_clip_frac", self.clipped_at_bound / self.n)
+            log.record("env/env_step_action_clip_frac", self.actually_clipped / self.n)
             log.record("env/physical_sat_frac", self.phys_sat / self.n)
         for k, buf in self.comp.items():
             if buf: log.record(f"reward/{k}_mean", float(np.mean(buf)))
-        if self.ep_lens:
-            log.record("rollout/ep_len_std", float(np.std(self.ep_lens)))
-        if self.ep_rets:
-            log.record("rollout/ep_rew_std", float(np.std(self.ep_rets)))
+        if self.ep_lens: log.record("rollout/ep_len_std", float(np.std(self.ep_lens)))
+        if self.ep_rets: log.record("rollout/ep_rew_std", float(np.std(self.ep_rets)))
         if self.terminal_count > 0:
             log.record("env/terminal_penalty_mean", self.terminal_penalty_sum / self.terminal_count)
             log.record("env/terminal_count", self.terminal_count)
@@ -174,71 +194,38 @@ class PreClipActionLogger(BaseCallback):
         self._reset()
 
 
-class ManifestUpdater(BaseCallback):
-    """Tracks rollout/update counts and syncs the manifest on each boundary."""
-    def __init__(self, manifest: RunManifest, n_envs: int, n_steps_per_rollout: int):
-        super().__init__()
-        self.mf = manifest
-        self.n_envs = n_envs
-        self.n_steps_per_rollout = n_steps_per_rollout
-
-    def _on_step(self) -> bool:
-        return True
-
-    def _on_rollout_end(self):
-        self.mf.rollouts_completed += 1
-        self.mf.updates_completed = self.mf.rollouts_completed   # 1 update per rollout in PPO
-        self.mf.actual_timesteps = self.n_envs * self.n_steps_per_rollout * self.mf.rollouts_completed
-        self.mf.save()
-
-
-class PairingCheckpointCallback(CheckpointCallback):
-    """CheckpointCallback that ALSO saves the matching VecNormalize artifact
-    beside every checkpoint so reload can never fetch a stale normaliser."""
-    def __init__(self, vec_env_for_normalise: Optional[VecNormalize],
-                 manifest: RunManifest, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.vec_env_for_normalise = vec_env_for_normalise
-        self.manifest = manifest
-
-    def _on_step(self) -> bool:
-        res = super()._on_step()
-        # If a checkpoint was just written, mirror the VecNormalize stats next to it.
-        n_calls = self.n_calls
-        # The parent writes when self.n_calls % save_freq == 0 (and n_calls > 0).
-        if n_calls > 0 and n_calls % self.save_freq == 0:
-            ckpt_name = f"{self.name_prefix}_{self.num_timesteps}_steps.zip"
-            ckpt_path = Path(self.save_path) / ckpt_name
-            if self.vec_env_for_normalise is not None and ckpt_path.exists():
-                vn_path = ckpt_path.with_suffix(".vecnormalize.pkl")
-                self.vec_env_for_normalise.save(str(vn_path))
-                self.manifest.vec_normalize_path = str(vn_path)
-            if ckpt_path.exists():
-                self.manifest.checkpoint_paths.append(str(ckpt_path))
-                self.manifest.save()
-        return res
-
-
 # ---------------------------------------------------------------------------
-# Env building
+# Env builders
 # ---------------------------------------------------------------------------
-def _build_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str):
-    env_sect = cfg["env"]; reward_sect = cfg["reward"]; term_sect = cfg["termination"]
-    env_cfg = EnvConfig(
-        control_hz=float(env_sect["control_hz"]),
-        max_episode_steps=int(env_sect["max_episode_steps"]),
-        perturbation_pitch_rad=np.radians(float(env_sect["perturbation_pitch_deg"])),
+def _make_env_cfg(cfg: dict, seed: int) -> EnvConfig:
+    return EnvConfig(
+        control_hz=float(cfg["env"]["control_hz"]),
+        max_episode_steps=int(cfg["env"]["max_episode_steps"]),
+        perturbation_pitch_rad=np.radians(float(cfg["env"]["perturbation_pitch_deg"])),
         seed=seed,
-        version=env_sect.get("version", "v2"),
+        version=cfg["env"].get("version", "v2"),
     )
-    r_fields = RewardConfig.__dataclass_fields__
-    reward_cfg = RewardConfig(**{k: v for k, v in reward_sect.items() if k in r_fields})
-    term_cfg = TerminationConfig(
-        tilt_fall_rad=np.radians(float(term_sect["tilt_fall_deg"])),
-        body_support_terminates=bool(term_sect["body_support_terminates"]),
-        joint_margin=float(term_sect["joint_margin_rad"]),
-        both_wheels_off_cycles=int(term_sect["both_wheels_off_cycles"]),
+
+
+def _make_reward_cfg(cfg: dict) -> RewardConfig:
+    fields = RewardConfig.__dataclass_fields__
+    return RewardConfig(**{k: v for k, v in cfg["reward"].items() if k in fields})
+
+
+def _make_term_cfg(cfg: dict) -> TerminationConfig:
+    t = cfg["termination"]
+    return TerminationConfig(
+        tilt_fall_rad=np.radians(float(t["tilt_fall_deg"])),
+        body_support_terminates=bool(t["body_support_terminates"]),
+        joint_margin=float(t["joint_margin_rad"]),
+        both_wheels_off_cycles=int(t["both_wheels_off_cycles"]),
     )
+
+
+def _build_training_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str):
+    env_cfg = _make_env_cfg(cfg, seed)
+    reward_cfg = _make_reward_cfg(cfg)
+    term_cfg = _make_term_cfg(cfg)
 
     def make(i):
         def _init():
@@ -249,70 +236,173 @@ def _build_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str):
             return Monitor(e)
         return _init
     vec = DummyVecEnv([make(i) for i in range(n_envs)])
-    normaliser = None
     if obs_norm_mode == "vec_normalize":
         vec = VecNormalize(vec, norm_obs=True, norm_reward=False)
-        normaliser = vec
-    return vec, env_cfg, reward_cfg, term_cfg, normaliser
+    return vec
+
+
+def _build_eval_env(cfg: dict) -> WheelLeggedBalanceEnv:
+    """A FRESH mujoco env for held-out rollouts. Not wrapped in VecNormalize;
+    the evaluator applies normalisation on raw obs before predict()."""
+    env_cfg = _make_env_cfg(cfg, seed=cfg["eval"]["seed_eval"])
+    reward_cfg = _make_reward_cfg(cfg)
+    term_cfg = _make_term_cfg(cfg)
+    return WheelLeggedBalanceEnv(env_cfg=env_cfg, reward_cfg=reward_cfg, term_cfg=term_cfg)
+
+
+# ---------------------------------------------------------------------------
+# Held-out evaluation of a saved checkpoint
+# ---------------------------------------------------------------------------
+def _score_checkpoint(cfg: dict,
+                      model_path: Path,
+                      obs_norm_mode: str,
+                      vec_normalize_path: Optional[Path]) -> CheckpointScore:
+    """Load the model, run the full 15-state held-out suite, build a
+    CheckpointScore. Fails gracefully with rejection_reason if ANY episode
+    trace is invalid or non-finite."""
+    try:
+        model = PPO.load(str(model_path), device="cpu")
+    except Exception as e:
+        return CheckpointScore(
+            checkpoint_path=str(model_path),
+            pass_rate=0.0, peak_x_m=float("inf"),
+            rms_pitch_window_deg=float("inf"),
+            rms_wheel_tau_Nm=float("inf"),
+            mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
+            n_eval_episodes=0,
+            rejection_reason=f"load_failed({type(e).__name__}:{e})",
+        )
+
+    # Rebuild normalizer if needed.
+    vec_normaliser = None
+    if obs_norm_mode == "vec_normalize":
+        if vec_normalize_path is None or not vec_normalize_path.exists():
+            return CheckpointScore(
+                checkpoint_path=str(model_path),
+                pass_rate=0.0, peak_x_m=float("inf"),
+                rms_pitch_window_deg=float("inf"),
+                rms_wheel_tau_Nm=float("inf"),
+                mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
+                n_eval_episodes=0,
+                rejection_reason=f"vec_normalize_missing_for_{model_path.name}",
+            )
+        def _dummy(): return WheelLeggedBalanceEnv(env_cfg=_make_env_cfg(cfg, cfg["eval"]["seed_eval"]))
+        vec_normaliser = VecNormalize.load(str(vec_normalize_path), DummyVecEnv([_dummy]))
+        vec_normaliser.training = False
+        vec_normaliser.norm_reward = False
+
+    def _preprocess(obs: np.ndarray) -> np.ndarray:
+        if obs_norm_mode == "fixed_engineering":
+            return apply_fixed_engineering(obs)
+        if obs_norm_mode == "vec_normalize":
+            batched = np.asarray(obs, dtype=np.float32).reshape(1, -1)
+            return vec_normaliser.normalize_obs(batched)[0].astype(np.float32)
+        return obs.astype(np.float32, copy=False)
+
+    def policy(obs: np.ndarray) -> np.ndarray:
+        obs_in = _preprocess(obs)
+        a, _ = model.predict(obs_in, deterministic=True)
+        return np.asarray(a, dtype=np.float32)
+
+    env = _build_eval_env(cfg)
+    passes = 0; peak_xs = []; rms_pitches = []; rms_taus = []
+    eval_rewards = []
+    for state in heldout_v2_states():
+        roll = run_heldout_episode(env, state, policy)
+        if not np.all(np.isfinite(roll.trace.pitches_deg)) or \
+           not np.all(np.isfinite(roll.trace.xs_m)):
+            return CheckpointScore(
+                checkpoint_path=str(model_path),
+                pass_rate=0.0, peak_x_m=float("inf"),
+                rms_pitch_window_deg=float("inf"),
+                rms_wheel_tau_Nm=float("inf"),
+                mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
+                n_eval_episodes=0,
+                rejection_reason=f"nan_or_inf_in_episode({state.name})",
+            )
+        res = evaluate_episode(roll.trace)
+        if res.passed:
+            passes += 1
+        peak_xs.append(roll.peak_x_m)
+        rms_pitches.append(roll.rms_pitch_window_deg)
+        rms_taus.append(roll.rms_actuator_force_Nm)
+        eval_rewards.append(roll.total_env_reward)
+
+    n = len(heldout_v2_states())
+    return CheckpointScore(
+        checkpoint_path=str(model_path),
+        pass_rate=passes / n,
+        peak_x_m=float(np.max(peak_xs)),                      # aggregate across episodes
+        rms_pitch_window_deg=float(np.sqrt(np.mean(np.array(rms_pitches) ** 2))),
+        rms_wheel_tau_Nm=float(np.sqrt(np.mean(np.array(rms_taus) ** 2))),
+        mean_training_env_reward=0.0,
+        mean_eval_env_reward=float(np.mean(eval_rewards)),
+        n_eval_episodes=n,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Train
 # ---------------------------------------------------------------------------
+def _resolve_effective_config(cli_args, base_cfg: dict) -> dict:
+    """Apply CLI overrides, lock the one-factor fields, return resolved dict."""
+    cfg = copy.deepcopy(base_cfg)
+    if cli_args.env_version: cfg["env"]["version"] = cli_args.env_version
+    if cli_args.obs_norm: cfg["env"]["obs_norm"] = cli_args.obs_norm
+    if cli_args.position_loss: cfg["reward"]["position_loss"] = cli_args.position_loss
+    if cli_args.terminal_mode: cfg["reward"]["terminal_mode"] = cli_args.terminal_mode
+    if cli_args.log_std_init is not None:
+        cfg["ppo"].setdefault("policy_kwargs", {})["log_std_init"] = float(cli_args.log_std_init)
+    return cfg
+
+
 def train(args):
     with open(args.config, "r") as f:
-        cfg = yaml.safe_load(f)
+        base_cfg = yaml.safe_load(f)
 
-    # Apply CLI overrides as single-factor edits.
-    if args.env_version:     cfg["env"]["version"] = args.env_version
-    if args.obs_norm:        cfg["env"]["obs_norm"] = args.obs_norm
-    if args.position_loss:   cfg["reward"]["position_loss"] = args.position_loss
-    if args.terminal_mode:   cfg["reward"]["terminal_mode"] = args.terminal_mode
-
+    cfg = _resolve_effective_config(args, base_cfg)
     obs_norm_mode = cfg["env"].get("obs_norm", "none")
     seed = int(args.seed) if args.seed is not None else int(cfg["eval"]["seed_train"])
     n_envs = int(cfg["training"]["n_envs"])
     n_steps_per_env = int(cfg["ppo"]["n_steps"])
+    log_std_init_val = float(cfg["ppo"].get("policy_kwargs", {}).get("log_std_init", 0.0))
 
-    # Collision-safe run directory + manifest BEFORE training begins.
     base_runs = REPO / "runs"
     arm = args.arm or ("smoke" if args.smoke else "pilot")
     run_dir = allocate_run_dir(base_runs, arm, seed)
     print(f"[train_ppo] run_dir = {run_dir}")
 
-    policy_kwargs = dict(cfg["ppo"].get("policy_kwargs", {}))
-    if args.log_std_init is not None:
-        policy_kwargs["log_std_init"] = float(args.log_std_init)
-    log_std_init_val = float(policy_kwargs.get("log_std_init", 0.0))
-
-    total_steps_requested = int(
-        cfg["training"]["smoke_total_timesteps"] if args.smoke
-        else cfg["training"]["pilot_total_timesteps"]
-    )
+    total_steps_requested = int(cfg["training"]["smoke_total_timesteps"] if args.smoke
+                                else cfg["training"]["pilot_total_timesteps"])
 
     manifest = build_manifest(
-        run_dir,
-        arm=arm,
-        seed=seed,
+        run_dir, arm=arm, seed=seed,
         requested_timesteps=total_steps_requested,
         env_version=cfg["env"]["version"],
-        reward_cfg=cfg["reward"],
-        obs_norm=obs_norm_mode,
+        reward_cfg=cfg["reward"], obs_norm=obs_norm_mode,
         log_std_init=log_std_init_val,
-        ppo_cfg=cfg["ppo"],
-        n_envs=n_envs,
+        ppo_cfg=cfg["ppo"], n_envs=n_envs,
     )
+    # Pin the effective-config hash and the held-out suite fingerprint.
+    manifest.extra["effective_config_hash"] = effective_config_hash(
+        cfg["reward"], cfg["ppo"], cfg["env"]["version"], obs_norm_mode, log_std_init_val,
+    )
+    manifest.extra["heldout_suite_fingerprint"] = HELDOUT_SUITE_V2_FINGERPRINT
+    manifest.save()
 
-    def _handle_signal(signum, frame):
-        manifest.set_status(RunStatus.INTERRUPTED)
-        sys.exit(130)
-    signal.signal(signal.SIGINT, _handle_signal)
-    signal.signal(signal.SIGTERM, _handle_signal)
+    def _handler(signum, frame):
+        try:
+            manifest.set_status(RunStatus.INTERRUPTED)
+        finally:
+            sys.exit(130)
+    signal.signal(signal.SIGINT, _handler)
+    signal.signal(signal.SIGTERM, _handler)
 
-    (run_dir / "checkpoints").mkdir(exist_ok=True)
+    ckpt_dir = run_dir / "checkpoints"; ckpt_dir.mkdir(exist_ok=True)
+    best_dir = run_dir / "best"
 
     try:
-        vec, env_cfg, reward_cfg, term_cfg, normaliser = _build_env(cfg, seed, n_envs, obs_norm_mode)
+        vec = _build_training_env(cfg, seed, n_envs, obs_norm_mode)
 
         model = PPO(
             policy=cfg["ppo"]["policy"], env=vec,
@@ -326,59 +416,146 @@ def train(args):
             ent_coef=float(cfg["ppo"]["ent_coef"]),
             vf_coef=float(cfg["ppo"]["vf_coef"]),
             max_grad_norm=float(cfg["ppo"]["max_grad_norm"]),
-            policy_kwargs=policy_kwargs,
+            policy_kwargs=cfg["ppo"].get("policy_kwargs", {}),
             verbose=int(cfg["ppo"].get("verbose", 1)),
             device=cfg["ppo"].get("device", "cpu"),
             seed=seed,
             tensorboard_log=str(run_dir / "tensorboard"),
         )
 
-        save_freq = int(cfg["training"]["save_freq"]) // n_envs
-        checkpoint_cb = PairingCheckpointCallback(
-            vec_env_for_normalise=normaliser,
-            manifest=manifest,
-            save_freq=save_freq,
-            save_path=str(run_dir / "checkpoints"),
-            name_prefix="ppo",
-        )
-        callbacks = [
-            checkpoint_cb,
-            PreClipActionLogger(),
-            ManifestUpdater(manifest, n_envs, n_steps_per_env),
-        ]
-
         manifest.set_status(RunStatus.RUNNING)
+
+        # POST-UPDATE LOOP. Each learn() call collects one rollout and runs
+        # one PPO optimization pass (because total_timesteps = chunk_size).
+        chunk = n_envs * n_steps_per_env
+        n_target_updates = max(1, int(np.ceil(total_steps_requested / chunk)))
+
+        # Checkpoint at the first update that reaches each schedule target.
+        save_every = max(1, int(cfg["training"]["save_freq"]) // chunk)
+        callbacks = [PreClipActionLogger()]
         t0 = time.perf_counter()
-        model.learn(total_timesteps=total_steps_requested, callback=callbacks,
-                    progress_bar=False)
+
+        for u in range(n_target_updates):
+            model.learn(total_timesteps=chunk,
+                        callback=callbacks,
+                        reset_num_timesteps=(u == 0),
+                        progress_bar=False)
+            manifest.rollouts_completed += 1
+            manifest.updates_completed += 1
+            manifest.actual_timesteps = chunk * manifest.updates_completed
+            # POST-UPDATE periodic save.
+            if ((u + 1) % save_every == 0) or ((u + 1) == n_target_updates):
+                ckpt_path = ckpt_dir / f"post_update_{manifest.updates_completed:05d}.zip"
+                model.save(str(ckpt_path))
+                vn_path: Optional[Path] = None
+                if obs_norm_mode == "vec_normalize":
+                    vn_path = ckpt_path.with_suffix(".vecnormalize.pkl")
+                    vec.save(str(vn_path))
+                write_metadata(
+                    ckpt_path,
+                    env_version=cfg["env"]["version"],
+                    obs_norm=obs_norm_mode,
+                    reward_cfg=cfg["reward"],
+                    ppo_cfg=cfg["ppo"],
+                    training_seed=seed,
+                    completed_optimizer_updates=manifest.updates_completed,
+                    collected_transitions=manifest.actual_timesteps,
+                    env_source_rev=manifest.git_sha,
+                    vec_normalize_path=vn_path,
+                    heldout_suite_fingerprint=HELDOUT_SUITE_V2_FINGERPRINT,
+                )
+                manifest.checkpoint_paths.append(str(ckpt_path))
+                if vn_path is not None:
+                    manifest.vec_normalize_path = str(vn_path)
+                manifest.save()
+
         wall = time.perf_counter() - t0
 
+        # Final post-update checkpoint (always saved).
         final_path = run_dir / "model_final.zip"
-        model.save(final_path)
+        model.save(str(final_path))
+        final_vn: Optional[Path] = None
+        if obs_norm_mode == "vec_normalize":
+            final_vn = run_dir / "vec_normalize.pkl"
+            vec.save(str(final_vn))
+            manifest.vec_normalize_path = str(final_vn)
+        write_metadata(
+            final_path,
+            env_version=cfg["env"]["version"],
+            obs_norm=obs_norm_mode,
+            reward_cfg=cfg["reward"],
+            ppo_cfg=cfg["ppo"],
+            training_seed=seed,
+            completed_optimizer_updates=manifest.updates_completed,
+            collected_transitions=manifest.actual_timesteps,
+            env_source_rev=manifest.git_sha,
+            vec_normalize_path=final_vn,
+            heldout_suite_fingerprint=HELDOUT_SUITE_V2_FINGERPRINT,
+        )
         manifest.checkpoint_paths.append(str(final_path))
-        if normaliser is not None:
-            vn_path = run_dir / "vec_normalize.pkl"
-            normaliser.save(str(vn_path))
-            manifest.vec_normalize_path = str(vn_path)
+
+        # -------- End-of-training physical evaluation + selection --------
+        candidate_paths = [Path(p) for p in manifest.checkpoint_paths]
+        scores: List[CheckpointScore] = []
+        for p in candidate_paths:
+            # Resolve normalizer path for THIS candidate.
+            if obs_norm_mode == "vec_normalize":
+                vn_candidate = p.with_suffix(".vecnormalize.pkl")
+                if not vn_candidate.exists() and p.name == "model_final.zip":
+                    vn_candidate = final_vn
+            else:
+                vn_candidate = None
+            scores.append(_score_checkpoint(cfg, p, obs_norm_mode, vn_candidate))
+
+        best, rationale = select_best_checkpoint(scores)
+        write_selection_report(run_dir / "selection_report.json",
+                               scores, best, rationale)
+
+        if best is not None:
+            best_dir.mkdir(exist_ok=True)
+            best_src = Path(best.checkpoint_path)
+            best_dst = best_dir / "model.zip"
+            shutil.copy2(best_src, best_dst)
+            shutil.copy2(best_src.with_suffix(".zip.meta.json"),
+                         best_dst.with_suffix(".zip.meta.json"))
+            if obs_norm_mode == "vec_normalize":
+                # Copy the matching VecNormalize pkl.
+                src_vn = best_src.with_suffix(".vecnormalize.pkl")
+                if not src_vn.exists() and best_src.name == "model_final.zip" and final_vn is not None:
+                    src_vn = final_vn
+                if src_vn.exists():
+                    shutil.copy2(src_vn, best_dir / "vec_normalize.pkl")
+            manifest.best_checkpoint_path = str(best_dst)
+            manifest.best_checkpoint_rationale = rationale
+            # Verify the pairing on the chosen best copy.
+            enforce_pairing(best_dst, cli_obs_norm=obs_norm_mode,
+                            cli_env_version=cfg["env"]["version"])
 
         nan_params = 0
         with torch.no_grad():
             for p in model.policy.parameters():
                 if torch.isnan(p).any() or torch.isinf(p).any():
                     nan_params += 1
-
         manifest.extra["wall_seconds"] = float(wall)
-        manifest.extra["steps_per_second"] = float(total_steps_requested / wall) if wall > 0 else 0.0
+        manifest.extra["steps_per_second"] = float(manifest.actual_timesteps / wall) if wall > 0 else 0.0
         manifest.extra["nan_or_inf_params"] = int(nan_params)
-        manifest.extra["actual_total_timesteps"] = int(manifest.actual_timesteps or 0)
+        manifest.extra["selection_report"] = str(run_dir / "selection_report.json")
         manifest.set_status(RunStatus.COMPLETED)
 
         print(f"[train_ppo] wall={wall:.1f}s  "
               f"requested={total_steps_requested}  actual={manifest.actual_timesteps}  "
-              f"rollouts={manifest.rollouts_completed}  nan/inf={nan_params}")
+              f"rollouts={manifest.rollouts_completed}  updates={manifest.updates_completed}  "
+              f"nan/inf={nan_params}")
         print(f"[train_ppo] env={cfg['env']['version']}  "
               f"reward=({cfg['reward']['position_loss']},{cfg['reward']['terminal_mode']})  "
               f"obs_norm={obs_norm_mode}  log_std_init={log_std_init_val}")
+        if best is not None:
+            print(f"[train_ppo] selected best: {Path(best.checkpoint_path).name}  "
+                  f"(pass_rate={best.pass_rate*100:.1f}%, peak_x={best.peak_x_m*1000:.1f}mm)")
+            print(f"[train_ppo] rationale: {rationale}")
+        else:
+            print(f"[train_ppo] NO BEST CHECKPOINT SELECTED (all candidates rejected). "
+                  f"See {run_dir / 'selection_report.json'}.")
         print(f"[train_ppo] run_dir = {run_dir}")
         return run_dir
 
@@ -387,6 +564,7 @@ def train(args):
         raise
     except Exception as e:
         manifest.extra["error"] = f"{type(e).__name__}: {e}"
+        manifest.extra["traceback"] = traceback.format_exc()
         manifest.set_status(RunStatus.FAILED)
         raise
 
@@ -397,7 +575,7 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--pilot", action="store_true")
-    ap.add_argument("--arm", type=str, default=None, help="arm name used in run_dir")
+    ap.add_argument("--arm", type=str, default=None)
     ap.add_argument("--env-version", type=str, default=None, choices=["v1", "v2"])
     ap.add_argument("--obs-norm", type=str, default=None,
                     choices=["none", "fixed_engineering", "vec_normalize"])
