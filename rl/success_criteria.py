@@ -62,6 +62,29 @@ EXPECTED_CONTROL_HZ    = 100.0
 EXPECTED_DT_CONTROL    = 1.0 / EXPECTED_CONTROL_HZ
 DURATION_TOL_S         = 1e-9
 DT_TOL                 = 1e-9
+SIM_TIME_TOL_S         = 1e-6            # MuJoCo has float32 time; 1us is safe
+
+
+# Verdict categories (Milestone 2.2A.3)
+VERDICT_SUCCESS       = "VALID_SUCCESS"
+VERDICT_FAILURE       = "VALID_FAILURE"
+VERDICT_INVALID       = "INVALID_EVIDENCE"
+
+# Reason prefixes classified as data-integrity failures. If ANY reason
+# matches, the trace is INVALID_EVIDENCE regardless of physical outcome.
+_INVALID_REASON_PREFIXES = (
+    "non_finite(",
+    "shape_mismatch(",
+    "missing_substep_fN",
+    "missing_actuator_force",
+    "dt_control=",
+    "duration_mismatch(",
+    "sim_time_mismatch(",
+)
+
+# Physical reasons are everything else: horizon_mismatch, terminated,
+# not_truncated, torso_contact, leg_contact, peak_x, per_step_window_pitch,
+# per_substep_window_fN.
 
 DEFAULT_WINDOW_FINAL_S = 2.5
 DEFAULT_PITCH_BAND_DEG = 1.0
@@ -90,11 +113,17 @@ class EpisodeTrace:
     substep_min_fN_R_N: Optional[np.ndarray] = None
     actuator_force_wheel_L_Nm: Optional[np.ndarray] = None
     actuator_force_wheel_R_Nm: Optional[np.ndarray] = None
+    # New in M2.2A.3: measured MuJoCo simulated time at episode start and end.
+    # If supplied, the grader cross-checks (end - start) against n * dt_control
+    # to catch a forged dt_control or a mid-episode clock reset.
+    sim_time_start_s: Optional[float] = None
+    sim_time_end_s:   Optional[float] = None
 
 
 @dataclass
 class SuccessResult:
     passed: bool
+    verdict: str                             # VALID_SUCCESS / VALID_FAILURE / INVALID_EVIDENCE
     reasons: List[str]
     # Diagnostics
     n_samples: int
@@ -108,6 +137,16 @@ class SuccessResult:
     settling_time_s: float
     initial_transient_min_fN_N: float
     initial_transient_max_pitch_deg: float
+
+
+def _classify(reasons: List[str]) -> str:
+    if not reasons:
+        return VERDICT_SUCCESS
+    for r in reasons:
+        for prefix in _INVALID_REASON_PREFIXES:
+            if r.startswith(prefix):
+                return VERDICT_INVALID
+    return VERDICT_FAILURE
 
 
 def _is_finite_array(a: np.ndarray) -> bool:
@@ -147,13 +186,31 @@ def evaluate_episode(
     survived_full_horizon = bool(trace.truncated and not trace.terminated and n == expected_horizon_steps)
 
     # ----- (3) duration consistency -----
-    duration = n * float(trace.dt_control)
-    if abs(duration - expected_duration_s) > DURATION_TOL_S:
-        reasons.append(f"duration_mismatch(n*dt={duration:.6f}s,expected={expected_duration_s}s)")
+    # Only meaningful when the horizon IS complete. If n != expected
+    # (early termination), the grader already flagged the physical fall;
+    # computing a duration delta then would misclassify an early fall as
+    # data corruption.
+    if n == expected_horizon_steps:
+        duration = n * float(trace.dt_control)
+        if abs(duration - expected_duration_s) > DURATION_TOL_S:
+            reasons.append(
+                f"duration_mismatch(n*dt={duration:.6f}s,expected={expected_duration_s}s)"
+            )
 
     # ----- (4) control-rate timing -----
     if abs(float(trace.dt_control) - EXPECTED_DT_CONTROL) > DT_TOL:
         reasons.append(f"dt_control={trace.dt_control}!=1/{EXPECTED_CONTROL_HZ}")
+
+    # ----- (4b) measured MuJoCo sim time vs n * dt_control -----
+    if trace.sim_time_start_s is not None and trace.sim_time_end_s is not None:
+        measured = float(trace.sim_time_end_s) - float(trace.sim_time_start_s)
+        expected_from_trace = n * float(trace.dt_control)
+        if not (np.isfinite(measured)):
+            reasons.append(f"non_finite(sim_time_end_s)")
+        elif abs(measured - expected_from_trace) > SIM_TIME_TOL_S:
+            reasons.append(
+                f"sim_time_mismatch(measured={measured:.6f}s,trace={expected_from_trace:.6f}s)"
+            )
 
     # ----- (5) shape consistency -----
     required = {
@@ -210,7 +267,7 @@ def evaluate_episode(
     # are unreliable and would silently pass.
     if reasons:
         return SuccessResult(
-            passed=False, reasons=reasons, n_samples=n,
+            passed=False, verdict=_classify(reasons), reasons=reasons, n_samples=n,
             expected_horizon_steps=int(expected_horizon_steps),
             survived_full_horizon=survived_full_horizon,
             peak_pitch_window_deg=float("nan"),
@@ -281,6 +338,7 @@ def evaluate_episode(
 
     return SuccessResult(
         passed=(len(reasons) == 0),
+        verdict=_classify(reasons),
         reasons=reasons,
         n_samples=n,
         expected_horizon_steps=int(expected_horizon_steps),

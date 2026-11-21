@@ -37,6 +37,23 @@ def heldout_v1_states() -> List[Tuple[float, int]]:
     return [(p, HELDOUT_V1_SEED_BASE + 100 * i) for i, p in enumerate(HELDOUT_V1_PITCHES_DEG)]
 
 
+def heldout_v1_as_states() -> Tuple["HeldoutState", ...]:
+    """Adapter: expose the 5-state v1 legacy suite as HeldoutState objects
+    so it can be fed to the same ``run_heldout_episode`` helper the v2
+    pipeline uses. Variant names are 'legacy_pitchXXX'. The field
+    ``init_pitch_rate_rad_s`` and ``init_x_offset_m`` are 0 (v1 behaviour)."""
+    return tuple(
+        HeldoutState(
+            name=f"legacy_pitch{p:+.0f}",
+            init_pitch_deg=p,
+            init_pitch_rate_rad_s=0.0,
+            init_x_offset_m=0.0,
+            seed=HELDOUT_V1_SEED_BASE + 100 * i,
+        )
+        for i, p in enumerate(HELDOUT_V1_PITCHES_DEG)
+    )
+
+
 # -------- v2 (M2.2A.2 default) --------
 @dataclass(frozen=True)
 class HeldoutState:

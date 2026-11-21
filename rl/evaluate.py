@@ -1,15 +1,16 @@
-"""Milestone 2.2A.2 public evaluator.
+"""Milestone 2.2A.3 public evaluator.
 
-Changes over Milestone 2.2A.1:
-
-  * Uses the versioned 15-state held-out suite (rl.heldout_suite v2).
-  * Consumes checkpoint metadata (.meta.json sidecar); refuses to load a
-    checkpoint whose recorded (env_version, obs_norm) differ from the CLI
-    request. `--legacy-v1` opens the historical v1 pathway.
-  * VecNormalize bytes are hash-verified (not merely "file exists") before
-    loading.
-  * Produces a public evaluation report with the full held-out-suite v2
-    fingerprint pinned.
+Changes:
+  * Checkpoint metadata is AUTHORITATIVE for env_version, obs_norm,
+    reward_cfg. The evaluator builds its env from that metadata, NOT
+    from CLI/YAML. CLI/YAML overrides are REJECTED when they would
+    conflict with recorded metadata; a separate --counterfactual flag
+    exists for cross-reward research evaluation.
+  * The --legacy-v1 pathway explicitly adapts the 5-state v1 suite
+    into the shared HeldoutState type so it flows through
+    run_heldout_episode unchanged.
+  * The evaluator validates the recorded heldout_suite_fingerprint
+    against what is actually being run.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import json
 import os
 import sys
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import asdict
 from pathlib import Path
 from typing import List, Optional
 
@@ -41,11 +42,14 @@ from rl.envs import WheelLeggedBalanceEnv, EnvConfig
 from rl.policies import LQRPolicy
 from rl.rewards import RewardConfig, TerminationConfig
 from rl.normalization import apply_fixed_engineering
-from rl.success_criteria import evaluate_episode, EXPECTED_HORIZON_STEPS
-from rl.heldout_suite import (
-    heldout_v2_states, HELDOUT_SUITE_V2_FINGERPRINT, heldout_v1_states,
+from rl.success_criteria import (
+    evaluate_episode, EXPECTED_HORIZON_STEPS,
+    VERDICT_SUCCESS, VERDICT_FAILURE, VERDICT_INVALID,
 )
-from rl.heldout_rollout import run_heldout_episode
+from rl.heldout_suite import (
+    heldout_v2_states, heldout_v1_as_states, HELDOUT_SUITE_V2_FINGERPRINT,
+)
+from rl.heldout_rollout import run_heldout_episode, RolloutDataCorruptError
 from rl.checkpoint_metadata import (
     enforce_pairing, read_metadata, CheckpointPairingError,
 )
@@ -54,8 +58,13 @@ from rl.checkpoint_metadata import (
 WEIGHT_N = 8.0 * 9.81
 
 
+class FaithfulReplayViolation(RuntimeError):
+    """CLI / YAML specifies a value that conflicts with the checkpoint's
+    recorded metadata, and --counterfactual was not supplied."""
+
+
 # ---------------------------------------------------------------------------
-# Observation preprocessing (M2.2A.1 impl, extended with meta-driven loading)
+# ObservationPreprocessor
 # ---------------------------------------------------------------------------
 class ObservationPreprocessor:
     def __init__(self, mode: str, vec_normalize_path: Optional[Path] = None):
@@ -77,145 +86,203 @@ class ObservationPreprocessor:
             return
         raise ValueError(f"unknown obs_norm mode: {mode!r}")
 
-    def __call__(self, obs: np.ndarray) -> np.ndarray:
+    def __call__(self, obs):
         if self.mode == "none":
             return obs.astype(np.float32, copy=False)
         if self.mode == "fixed_engineering":
             return apply_fixed_engineering(obs)
-        if self.mode == "vec_normalize":
-            batched = np.asarray(obs, dtype=np.float32).reshape(1, -1)
-            return self._vec_normalizer.normalize_obs(batched)[0].astype(np.float32)
-        raise RuntimeError("unreachable")
-
-
-def load_checkpoint_with_pairing(model_path: Path,
-                                 cli_obs_norm: Optional[str],
-                                 cli_env_version: Optional[str],
-                                 legacy_v1_ok: bool):
-    """Load the PPO model AND build the matching preprocessor from metadata."""
-    md = enforce_pairing(model_path,
-                         cli_obs_norm=cli_obs_norm,
-                         cli_env_version=cli_env_version,
-                         legacy_v1_ok=legacy_v1_ok)
-    obs_norm = md["obs_norm"]
-    vn_path = Path(md["vec_normalize_path"]) if md.get("vec_normalize_path") else None
-    preprocessor = ObservationPreprocessor(obs_norm, vec_normalize_path=vn_path)
-    model = PPO.load(str(model_path), device="cpu")
-    return model, preprocessor, md
+        batched = np.asarray(obs, dtype=np.float32).reshape(1, -1)
+        return self._vec_normalizer.normalize_obs(batched)[0].astype(np.float32)
 
 
 # ---------------------------------------------------------------------------
-# Episode execution + eval table
+# Faithful-replay config resolution
 # ---------------------------------------------------------------------------
-def _policy_from_model(model: Optional[PPO],
-                       lqr: Optional[LQRPolicy],
-                       preprocessor: ObservationPreprocessor):
-    if model is not None:
-        def _p(obs):
-            a, _ = model.predict(preprocessor(obs), deterministic=True)
-            return np.asarray(a, dtype=np.float32)
-        return _p
-    if lqr is not None:
-        def _p(obs):
-            return np.asarray(lqr.predict(obs), dtype=np.float32)
-        return _p
-    raise ValueError("no policy provided")
+def _resolve_replay_config(args, cfg_yaml: dict) -> dict:
+    """Return the AUTHORITATIVE evaluation config.
+
+    Precedence:
+      1. If a model is given, its metadata (.meta.json) wins.
+      2. The YAML config is used for fields not stored in metadata
+         (termination thresholds, control_hz, termination gates).
+      3. CLI flags (--obs-norm, --env-version) MUST match metadata
+         when both are present. A mismatch raises FaithfulReplayViolation
+         unless --counterfactual is passed.
+
+    The resolved config is the single source of truth downstream.
+    """
+    resolved = {
+        "env_version": None,
+        "obs_norm": None,
+        "vec_normalize_path": None,
+        "reward_cfg": None,
+        "control_hz": float(cfg_yaml["env"]["control_hz"]),
+        "max_episode_steps": int(cfg_yaml["env"]["max_episode_steps"]),
+        "perturbation_pitch_deg": float(cfg_yaml["env"]["perturbation_pitch_deg"]),
+        "termination": dict(cfg_yaml["termination"]),
+        "eval_seed": int(cfg_yaml["eval"]["seed_eval"]),
+        "from_metadata": False,
+        "heldout_suite_fingerprint": None,
+    }
+
+    if args.model:
+        md = enforce_pairing(Path(args.model),
+                             cli_obs_norm=args.obs_norm,
+                             cli_env_version=args.env_version,
+                             legacy_v1_ok=args.legacy_v1)
+        resolved["env_version"] = md["env_version"]
+        resolved["obs_norm"] = md["obs_norm"]
+        resolved["vec_normalize_path"] = Path(md["vec_normalize_path"]) if md.get("vec_normalize_path") else None
+        resolved["reward_cfg"] = dict(md.get("reward_cfg", {}))
+        resolved["heldout_suite_fingerprint"] = md.get("heldout_suite_fingerprint", "")
+        resolved["from_metadata"] = True
+
+        # Counterfactual gate: reject reward-config overrides unless explicit.
+        if not args.counterfactual:
+            # Any explicit flag that would differ from the recorded reward
+            # config would be a silent replay violation.
+            yaml_reward = cfg_yaml.get("reward", {})
+            diffs = []
+            for key in ("position_loss", "terminal_mode"):
+                if key in yaml_reward and key in resolved["reward_cfg"]:
+                    if yaml_reward[key] != resolved["reward_cfg"][key]:
+                        diffs.append(f"{key}:yaml={yaml_reward[key]!r}!=meta={resolved['reward_cfg'][key]!r}")
+            if diffs:
+                raise FaithfulReplayViolation(
+                    "YAML reward config conflicts with checkpoint metadata: "
+                    + ", ".join(diffs)
+                    + ". Pass --counterfactual to intentionally evaluate the "
+                    "policy under a DIFFERENT reward (research only; this is NOT a "
+                    "faithful checkpoint replay)."
+                )
+    else:
+        resolved["env_version"] = args.env_version or cfg_yaml["env"].get("version", "v2")
+        resolved["obs_norm"] = args.obs_norm or cfg_yaml["env"].get("obs_norm", "none")
+        resolved["reward_cfg"] = dict(cfg_yaml.get("reward", {}))
+
+    # Validate held-out suite fingerprint if metadata recorded one.
+    if resolved["heldout_suite_fingerprint"] and not args.legacy_v1:
+        if resolved["heldout_suite_fingerprint"] != HELDOUT_SUITE_V2_FINGERPRINT:
+            raise FaithfulReplayViolation(
+                f"checkpoint heldout_suite_fingerprint "
+                f"{resolved['heldout_suite_fingerprint'][:12]} does not match current "
+                f"v2 suite {HELDOUT_SUITE_V2_FINGERPRINT[:12]}"
+            )
+    return resolved
 
 
-def evaluate(args):
-    with open(args.config, "r") as f:
-        cfg = yaml.safe_load(f)
-
+def _build_env_from_resolved(resolved: dict) -> WheelLeggedBalanceEnv:
+    rc = resolved["reward_cfg"]
+    tc = resolved["termination"]
     env_cfg = EnvConfig(
-        control_hz=float(cfg["env"]["control_hz"]),
-        max_episode_steps=int(cfg["env"]["max_episode_steps"]),
-        perturbation_pitch_rad=np.radians(float(cfg["env"]["perturbation_pitch_deg"])),
-        seed=int(cfg["eval"]["seed_eval"]),
-        version=cfg["env"].get("version", "v2"),
+        control_hz=resolved["control_hz"],
+        max_episode_steps=resolved["max_episode_steps"],
+        perturbation_pitch_rad=np.radians(resolved["perturbation_pitch_deg"]),
+        seed=resolved["eval_seed"],
+        version=resolved["env_version"],
     )
-    reward_cfg = RewardConfig(**{k: v for k, v in cfg["reward"].items()
+    reward_cfg = RewardConfig(**{k: v for k, v in rc.items()
                                  if k in RewardConfig.__dataclass_fields__})
     term_cfg = TerminationConfig(
-        tilt_fall_rad=np.radians(float(cfg["termination"]["tilt_fall_deg"])),
-        body_support_terminates=bool(cfg["termination"]["body_support_terminates"]),
-        joint_margin=float(cfg["termination"]["joint_margin_rad"]),
-        both_wheels_off_cycles=int(cfg["termination"]["both_wheels_off_cycles"]),
+        tilt_fall_rad=np.radians(float(tc["tilt_fall_deg"])),
+        body_support_terminates=bool(tc["body_support_terminates"]),
+        joint_margin=float(tc["joint_margin_rad"]),
+        both_wheels_off_cycles=int(tc["both_wheels_off_cycles"]),
     )
+    return WheelLeggedBalanceEnv(env_cfg=env_cfg, reward_cfg=reward_cfg, term_cfg=term_cfg)
 
-    env = WheelLeggedBalanceEnv(env_cfg=env_cfg, reward_cfg=reward_cfg, term_cfg=term_cfg)
 
-    use_v2_suite = not args.legacy_v1
-    states = heldout_v2_states() if use_v2_suite else heldout_v1_states()
+# ---------------------------------------------------------------------------
+# Public entry
+# ---------------------------------------------------------------------------
+def evaluate(args):
+    with open(args.config, "r") as f:
+        cfg_yaml = yaml.safe_load(f)
 
-    # LQR (always).
+    resolved = _resolve_replay_config(args, cfg_yaml)
+    print(f"[evaluate] resolved config: env_version={resolved['env_version']}  "
+          f"obs_norm={resolved['obs_norm']}  "
+          f"source={'checkpoint-meta' if resolved['from_metadata'] else 'YAML/CLI'}  "
+          f"counterfactual={args.counterfactual}")
+
+    env = _build_env_from_resolved(resolved)
+    states = heldout_v1_as_states() if args.legacy_v1 else heldout_v2_states()
+
+    # LQR baseline.
     lqr = LQRPolicy(gains=BalanceGains())
-    preprocessor_lqr = ObservationPreprocessor("none")
-    lqr_policy = _policy_from_model(None, lqr, preprocessor_lqr)
+    lqr_preprocessor = ObservationPreprocessor("none")
+    def lqr_policy(obs):
+        return np.asarray(lqr.predict(lqr_preprocessor(obs)), dtype=np.float32)
 
     # PPO (if provided).
-    model = None; preprocessor_ppo = None; md = None
+    model = None; ppo_preprocessor = None; md = None
     if args.model:
         model_path = Path(args.model)
-        model, preprocessor_ppo, md = load_checkpoint_with_pairing(
-            model_path,
-            cli_obs_norm=args.obs_norm,
-            cli_env_version=args.env_version,
-            legacy_v1_ok=args.legacy_v1,
+        model = PPO.load(str(model_path), device="cpu")
+        md = read_metadata(model_path)
+        ppo_preprocessor = ObservationPreprocessor(
+            resolved["obs_norm"],
+            vec_normalize_path=resolved["vec_normalize_path"],
         )
-        print(f"[evaluate] loaded {model_path.name}  "
-              f"env_version={md['env_version']}  obs_norm={md['obs_norm']}  "
-              f"vec_normalize={md.get('vec_normalize_path')}")
-
-    policies = {"LQR": lqr_policy}
-    if model is not None:
-        policies["PPO"] = _policy_from_model(model, None, preprocessor_ppo)
+        def ppo_policy(obs):
+            a, _ = model.predict(ppo_preprocessor(obs), deterministic=True)
+            return np.asarray(a, dtype=np.float32)
+        policies = {"LQR": lqr_policy, "PPO": ppo_policy}
+    else:
+        policies = {"LQR": lqr_policy}
 
     results: dict = {k: [] for k in policies}
     for state in states:
         for name, pfn in policies.items():
-            roll = run_heldout_episode(env, state, pfn)
+            try:
+                roll = run_heldout_episode(env, state, pfn)
+            except RolloutDataCorruptError as e:
+                results[name].append({
+                    "state": asdict(state), "passed": False,
+                    "verdict": VERDICT_INVALID,
+                    "reasons": [f"rollout_data_corrupt({e})"],
+                    "n_steps": 0, "terminated": False, "truncated": False,
+                })
+                continue
             res = evaluate_episode(roll.trace)
             results[name].append({
-                "state": asdict(state) if hasattr(state, "__dataclass_fields__") else {"pitch_deg": state[0], "seed": state[1]},
-                "passed": res.passed, "reasons": res.reasons,
-                "n_steps": roll.n_steps, "terminated": roll.terminated, "truncated": roll.truncated,
+                "state": asdict(state), "passed": res.passed,
+                "verdict": res.verdict, "reasons": res.reasons,
+                "n_steps": roll.n_steps, "terminated": roll.terminated,
+                "truncated": roll.truncated,
                 "total_reward": roll.total_env_reward,
                 "peak_x_m": roll.peak_x_m,
                 "rms_pitch_window_deg": roll.rms_pitch_window_deg,
                 "rms_actuator_force_Nm": roll.rms_actuator_force_Nm,
-                "settling_time_s": res.settling_time_s,
             })
 
-    # Report.
     print("\n" + "=" * 110)
-    print(f"Milestone 2.2A.2 public evaluator  env={env_cfg.version}  "
-          f"heldout_fingerprint={HELDOUT_SUITE_V2_FINGERPRINT[:12]}  "
-          f"({'v2 suite' if use_v2_suite else 'v1 legacy suite'})")
+    print(f"Milestone 2.2A.3 public evaluator  env={resolved['env_version']}  "
+          f"suite={'v1 LEGACY' if args.legacy_v1 else 'v2'}  "
+          f"fingerprint={HELDOUT_SUITE_V2_FINGERPRINT[:12]}")
     print("=" * 110)
     for pname, lst in results.items():
         if not lst: continue
-        n = len(lst); passes = sum(1 for e in lst if e["passed"])
-        mx = max(e["peak_x_m"] for e in lst)
-        rmp = float(np.sqrt(np.mean([e["rms_pitch_window_deg"] ** 2 for e in lst])))
-        rmt = float(np.sqrt(np.mean([e["rms_actuator_force_Nm"] ** 2 for e in lst])))
-        mean_r = float(np.mean([e["total_reward"] for e in lst]))
+        n = len(lst)
+        passes = sum(1 for e in lst if e["passed"])
+        invalids = sum(1 for e in lst if e["verdict"] == VERDICT_INVALID)
         print(f"\n[{pname}]  ({n} episodes)")
-        print(f"  pass_rate        = {passes}/{n} ({passes/n*100:.1f}%)")
-        print(f"  peak_x_max       = {mx*1000:.1f} mm")
-        print(f"  rms_pitch_window = {rmp:.3f} deg")
-        print(f"  rms_applied_tau  = {rmt:.3f} Nm")
-        print(f"  mean_reward      = {mean_r:+.2f}")
+        print(f"  VALID_SUCCESS    = {passes}/{n}")
+        print(f"  VALID_FAILURE    = {sum(1 for e in lst if e['verdict'] == VERDICT_FAILURE)}/{n}")
+        print(f"  INVALID_EVIDENCE = {invalids}/{n}")
 
-    out_path = Path(args.out) if args.out else (REPO / "runs" / "evaluation_summary_v2_2a_2.json")
+    out_path = Path(args.out) if args.out else (REPO / "runs" / "evaluation_summary_v2_2a_3.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w") as f:
         json.dump({
             "config_path": args.config,
             "model_path": args.model,
             "metadata": md,
-            "env_version": env_cfg.version,
+            "resolved_config": {k: str(v) if isinstance(v, Path) else v
+                                for k, v in resolved.items()},
             "heldout_fingerprint": HELDOUT_SUITE_V2_FINGERPRINT,
-            "using_v1_legacy": not use_v2_suite,
+            "counterfactual": bool(args.counterfactual),
+            "legacy_v1": bool(args.legacy_v1),
             "results": results,
         }, f, indent=2, default=str)
     print(f"\nFull results: {out_path}")
@@ -231,8 +298,11 @@ def main():
                     choices=["none", "fixed_engineering", "vec_normalize"])
     ap.add_argument("--env-version", type=str, default=None, choices=["v1", "v2"])
     ap.add_argument("--legacy-v1", action="store_true",
-                    help="Allow loading a checkpoint recorded with env_version=v1 "
-                         "(historical only).")
+                    help="Evaluate on the legacy v1 5-state suite.")
+    ap.add_argument("--counterfactual", action="store_true",
+                    help="Intentionally use a DIFFERENT reward from the one recorded in "
+                         "checkpoint metadata. Research-only; does NOT constitute "
+                         "faithful replay and must NOT be used for production selection.")
     ap.add_argument("--out", type=str, default=None)
     args = ap.parse_args()
     if args.lqr_only:

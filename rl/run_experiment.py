@@ -1,17 +1,21 @@
-"""Executable experiment runner for Milestone 2.2B.
+"""Executable experiment runner for Milestone 2.2B (release-ready in M2.2A.3).
 
-Reads `rl/configs/experiments_2_2b.yaml`, expands each arm into one job
-per training seed, produces the frozen CLI invocation for each, and
-either prints them (``--dry-run``) or runs them one after another.
+Modes:
+  --dry-run                         Validate + print the resolved commands.
+  --list                            Alias for --dry-run.
+  --run-arm X --run-seed S --run-budget B
+                                    Run exactly ONE job defined by these keys.
+  --run-stage 1                     Run the Stage-1 subset (budget <= 50 000)
+                                    sequentially, failing early on child failure.
 
 Strict:
-  * unknown YAML keys raise ``UnknownKeyError`` (no silent drops).
-  * every arm must set the four one-factor fields (env_version,
-    reward_variant, obs_norm, log_std_init) explicitly in its ``cli`` block.
-  * seeds and budgets lists must be non-empty.
-  * reward_variant is restricted to {"original", "revised"}; if present
-    it must be "original" for the one-factor arms unless the arm name is
-    listed under optional_combined_arms.
+  * Unknown YAML keys raise UnknownKeyError.
+  * No implicit defaults: every arm must explicitly set env_version,
+    reward_variant, obs_norm, log_std_init in its cli block.
+  * Every launched child subprocess receives an EXPLICIT --total-timesteps
+    N; the runner never relies on --pilot's YAML fallback.
+  * Child status (COMPLETED / FAILED) is recorded in a top-level
+    ``runs/experiment_<stage>_<ts>.json`` summary and in each run's manifest.
 """
 
 from __future__ import annotations
@@ -22,9 +26,10 @@ import json
 import os
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 import yaml
 
@@ -37,16 +42,13 @@ from rl.checkpoint_metadata import effective_config_hash
 
 ALLOWED_TOP_KEYS = {"experiments", "optional_combined_arms", "evaluation", "provenance"}
 ALLOWED_EXPERIMENT_KEYS = {"name", "description", "cli", "seeds", "budgets"}
-ALLOWED_CLI_KEYS_ONE_FACTOR = {
+ALLOWED_CLI_KEYS = {
     "env_version", "reward_variant", "obs_norm", "log_std_init",
-    "terminal_mode",      # optional one-factor override
-    "position_loss",      # optional one-factor override (combined arms only)
-    "huber_delta_m",
+    "terminal_mode", "position_loss", "huber_delta_m",
 }
 
 
-class UnknownKeyError(ValueError):
-    pass
+class UnknownKeyError(ValueError): pass
 
 
 def _check_keys(container: Dict[str, Any], allowed: Set[str], context: str):
@@ -72,24 +74,23 @@ class JobSpec:
     config_hash: str = ""
 
 
-def _validate_arm(arm_name: str, arm_cfg: Dict[str, Any],
-                  allow_combined: bool = False) -> None:
+def _validate_arm(arm_name: str, arm_cfg: Dict[str, Any], *, allow_combined: bool):
     _check_keys(arm_cfg, ALLOWED_EXPERIMENT_KEYS, f"experiment '{arm_name}'")
     cli = arm_cfg.get("cli", {})
-    _check_keys(cli, ALLOWED_CLI_KEYS_ONE_FACTOR, f"experiment '{arm_name}' cli")
+    _check_keys(cli, ALLOWED_CLI_KEYS, f"experiment '{arm_name}' cli")
     for k in ("env_version", "reward_variant", "obs_norm", "log_std_init"):
         if k not in cli:
             raise UnknownKeyError(f"experiment '{arm_name}': cli missing required key {k}")
     rv = cli["reward_variant"]
     if not allow_combined and rv not in ("original",):
         raise UnknownKeyError(
-            f"experiment '{arm_name}': reward_variant='{rv}' not allowed in one-factor arms; "
-            f"use optional_combined_arms for combined variants"
+            f"experiment '{arm_name}': reward_variant='{rv}' not allowed in "
+            f"one-factor arms; move to optional_combined_arms"
         )
     if not arm_cfg.get("seeds"):
-        raise UnknownKeyError(f"experiment '{arm_name}': seeds must be a non-empty list")
+        raise UnknownKeyError(f"experiment '{arm_name}': seeds empty")
     if not arm_cfg.get("budgets"):
-        raise UnknownKeyError(f"experiment '{arm_name}': budgets must be a non-empty list")
+        raise UnknownKeyError(f"experiment '{arm_name}': budgets empty")
 
 
 def _spec_from_arm(arm_cfg: Dict[str, Any], seed: int, budget: int) -> JobSpec:
@@ -101,7 +102,7 @@ def _spec_from_arm(arm_cfg: Dict[str, Any], seed: int, budget: int) -> JobSpec:
     }
     ppo_cfg_proxy = {"log_std_init": float(cli["log_std_init"])}
     return JobSpec(
-        arm=arm_cfg["name"], seed=seed, requested_timesteps=budget,
+        arm=arm_cfg["name"], seed=int(seed), requested_timesteps=int(budget),
         env_version=cli["env_version"], reward_variant=cli["reward_variant"],
         obs_norm=cli["obs_norm"], log_std_init=float(cli["log_std_init"]),
         terminal_mode=cli.get("terminal_mode"),
@@ -126,10 +127,10 @@ def load_and_validate(path: Path) -> Dict[str, Any]:
 
 
 def expand_jobs(data: Dict[str, Any], include_combined: bool = False) -> List[JobSpec]:
-    jobs: List[JobSpec] = []
     arms = list(data.get("experiments", []))
     if include_combined:
         arms += list(data.get("optional_combined_arms", []))
+    jobs: List[JobSpec] = []
     for arm in arms:
         for seed in arm["seeds"]:
             for budget in arm["budgets"]:
@@ -137,10 +138,16 @@ def expand_jobs(data: Dict[str, Any], include_combined: bool = False) -> List[Jo
     return jobs
 
 
-def _build_cli(job: JobSpec, python: str, module: str = "rl.train_ppo") -> List[str]:
-    cmd = [python, "-m", module, "--pilot", "--arm", job.arm, "--seed", str(job.seed),
-           "--env-version", job.env_version, "--obs-norm", job.obs_norm,
-           "--log-std-init", str(job.log_std_init)]
+def build_child_cmd(job: JobSpec, python: str) -> List[str]:
+    """Explicit command - never relies on --pilot/--smoke YAML defaults."""
+    cmd = [
+        python, "-m", "rl.train_ppo",
+        "--total-timesteps", str(job.requested_timesteps),
+        "--arm", job.arm, "--seed", str(job.seed),
+        "--env-version", job.env_version,
+        "--obs-norm", job.obs_norm,
+        "--log-std-init", str(job.log_std_init),
+    ]
     if job.terminal_mode:
         cmd += ["--terminal-mode", job.terminal_mode]
     if job.position_loss:
@@ -148,46 +155,62 @@ def _build_cli(job: JobSpec, python: str, module: str = "rl.train_ppo") -> List[
     return cmd
 
 
-def _summarise_dry_run(jobs: List[JobSpec]) -> None:
-    hashes: Set[str] = set()
+def _print_dry_run_table(jobs: List[JobSpec]):
     print(f"Planned jobs: {len(jobs)}")
-    print(f"{'arm':30s} {'seed':>6s} {'budget':>8s} {'env':>4s} {'reward':>12s} {'obs_norm':>18s} {'log_std':>8s} {'hash8':>8s}")
+    print(f"{'arm':30s} {'seed':>6s} {'budget':>8s} {'env':>4s} {'reward':>12s} "
+          f"{'obs_norm':>18s} {'log_std':>8s} {'hash8':>8s}")
     for j in jobs:
-        hashes.add(j.config_hash)
         reward = f"{j.position_loss or 'quad'},{j.terminal_mode or 'legacy'}"
         print(f"{j.arm:30s} {j.seed:>6d} {j.requested_timesteps:>8d} "
               f"{j.env_version:>4s} {reward:>12s} {j.obs_norm:>18s} "
               f"{j.log_std_init:>+8.2f} {j.config_hash[:8]:>8s}")
-    # Distinctness report: per-ARM hash set must have exactly 1 unique hash per arm
-    # (seeds don't enter the hash), and distinct arms must have distinct hashes.
     hashes_by_arm: Dict[str, Set[str]] = {}
     for j in jobs:
         hashes_by_arm.setdefault(j.arm, set()).add(j.config_hash)
     print(f"\nDistinct arm config hashes: {sum(len(v) for v in hashes_by_arm.values())}")
     for arm, s in hashes_by_arm.items():
         if len(s) != 1:
-            print(f"  WARNING  arm {arm!r} has {len(s)} different config hashes: {s}")
+            print(f"  WARNING  arm {arm!r} has {len(s)} different hashes: {s}")
         else:
             print(f"  {arm:30s} hash = {next(iter(s))}")
-    # Cross-arm distinctness.
-    all_arm_hashes = {arm: next(iter(s)) for arm, s in hashes_by_arm.items()}
-    if len(set(all_arm_hashes.values())) != len(all_arm_hashes):
-        raise RuntimeError(
-            "Two arms collapse to the same effective configuration hash -- "
-            "the one-factor design is not actually single-factor."
-        )
+    all_hashes = {arm: next(iter(s)) for arm, s in hashes_by_arm.items()}
+    if len(set(all_hashes.values())) != len(all_hashes):
+        raise RuntimeError("Two arms collapse to the same hash; matrix is not single-factor.")
+
+
+def _execute_job(job: JobSpec, python: str, env: Dict[str, str],
+                 log_dir: Path) -> Dict[str, Any]:
+    """Launch one child, capture stdout/stderr, return outcome dict."""
+    cmd = build_child_cmd(job, python)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / f"{job.arm}_s{job.seed}_b{job.requested_timesteps}.log"
+    print(f"\n[runner] launching: {' '.join(cmd)}")
+    t0 = time.perf_counter()
+    with open(log_path, "w") as log:
+        proc = subprocess.run(cmd, env=env, cwd=str(REPO),
+                              stdout=log, stderr=subprocess.STDOUT)
+    wall = time.perf_counter() - t0
+    status = "COMPLETED" if proc.returncode == 0 else "FAILED"
+    print(f"[runner] {status} exit={proc.returncode}  wall={wall:.1f}s  log={log_path}")
+    return {"job": asdict(job), "status": status, "returncode": proc.returncode,
+            "wall_seconds": wall, "log_path": str(log_path)}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(REPO / "rl" / "configs" / "experiments_2_2b.yaml"))
-    ap.add_argument("--dry-run", action="store_true",
-                    help="Validate + print all resolved commands without launching anything.")
-    ap.add_argument("--stage", choices=["1", "2"], default="1",
-                    help="Stage 1 = 50 000 budget only (first 12 jobs). Stage 2 = all budgets.")
-    ap.add_argument("--include-combined", action="store_true",
-                    help="Also expand optional_combined_arms.")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--list", action="store_true",
+                    help="Alias for --dry-run (print resolved jobs).")
+    ap.add_argument("--stage", choices=["1", "2", "all"], default="1")
+    ap.add_argument("--include-combined", action="store_true")
     ap.add_argument("--python", default=sys.executable)
+    ap.add_argument("--run-arm", type=str, default=None,
+                    help="Run exactly one job specified by --run-arm/--run-seed/--run-budget.")
+    ap.add_argument("--run-seed", type=int, default=None)
+    ap.add_argument("--run-budget", type=int, default=None)
+    ap.add_argument("--run-stage", type=str, default=None, choices=["1"],
+                    help="Run ALL jobs in Stage 1 (budget <=50000) sequentially.")
     args = ap.parse_args()
 
     data = load_and_validate(Path(args.config))
@@ -196,17 +219,61 @@ def main():
     if args.stage == "1":
         jobs = [j for j in jobs if j.requested_timesteps <= 50_000]
 
-    if args.dry_run:
-        _summarise_dry_run(jobs)
+    if args.dry_run or args.list:
+        _print_dry_run_table(jobs)
         print("\n-- CLI invocations (exact) --")
         for j in jobs:
-            print(" ".join(_build_cli(j, args.python)))
+            print(" ".join(build_child_cmd(j, args.python)))
         return 0
 
-    # Non-dry: NOT executed during Milestone 2.2A.2.
-    raise RuntimeError(
-        "run_experiment.py intentionally refuses to launch training during "
-        "Milestone 2.2A.2. Use --dry-run; execution is gated on Milestone 2.2B."
+    # Child environment: strip PYTHONPATH (ROS leak protection), keep rest.
+    child_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    child_env["PYTHONNOUSERSITE"] = "1"
+    child_env["MUJOCO_GL"] = "disable"
+
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    log_dir = REPO / "runs" / f"experiment_{ts}"
+
+    # --- Single job -------------------------------------------------------
+    if args.run_arm is not None:
+        if args.run_seed is None or args.run_budget is None:
+            raise SystemExit("--run-arm requires --run-seed and --run-budget")
+        matched = [j for j in jobs
+                   if j.arm == args.run_arm and j.seed == args.run_seed
+                   and j.requested_timesteps == args.run_budget]
+        if not matched:
+            raise SystemExit(
+                f"no job matches arm={args.run_arm} seed={args.run_seed} "
+                f"budget={args.run_budget}"
+            )
+        if len(matched) > 1:
+            raise SystemExit(f"multiple jobs match ({len(matched)}); ambiguous")
+        outcome = _execute_job(matched[0], args.python, child_env, log_dir)
+        summary = {"stage": "single", "results": [outcome]}
+        (log_dir / "summary.json").parent.mkdir(parents=True, exist_ok=True)
+        with open(log_dir / "summary.json", "w") as f:
+            json.dump(summary, f, indent=2, default=str)
+        return 0 if outcome["status"] == "COMPLETED" else 1
+
+    # --- Stage sweep ------------------------------------------------------
+    if args.run_stage == "1":
+        outcomes = []
+        for job in jobs:
+            outcome = _execute_job(job, args.python, child_env, log_dir)
+            outcomes.append(outcome)
+            if outcome["status"] == "FAILED":
+                print(f"[runner] stopping Stage 1 sweep on first FAILED child.")
+                break
+        summary = {"stage": "1", "results": outcomes}
+        (log_dir / "summary.json").parent.mkdir(parents=True, exist_ok=True)
+        with open(log_dir / "summary.json", "w") as f:
+            json.dump(summary, f, indent=2, default=str)
+        failed = [o for o in outcomes if o["status"] == "FAILED"]
+        return 1 if failed else 0
+
+    raise SystemExit(
+        "no action: pass --dry-run OR --run-arm/--run-seed/--run-budget OR "
+        "--run-stage 1"
     )
 
 

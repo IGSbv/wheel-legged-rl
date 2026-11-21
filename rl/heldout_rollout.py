@@ -55,22 +55,31 @@ def _apply_extra_initial_conditions(env: WheelLeggedBalanceEnv, state: HeldoutSt
         env.data.qpos[0] += state.init_x_offset_m
 
 
+class RolloutDataCorruptError(RuntimeError):
+    """Raised when a rollout detects that the env's info dict is missing a
+    required field. The scorer catches this and marks the candidate
+    INELIGIBLE rather than letting the exception bubble up."""
+
+
 def run_heldout_episode(env: WheelLeggedBalanceEnv,
                         state: HeldoutState,
                         policy: Callable[[np.ndarray], np.ndarray]) -> HeldoutRollout:
     """Run a single deterministic rollout. Policy is called with the raw
-    observation; the caller is responsible for any normalisation."""
+    observation; the caller is responsible for any normalisation.
+
+    Raises RolloutDataCorruptError if the env omits any required info
+    field (e.g. substep_events.min_fN_L). The scorer catches this and
+    records the candidate as INVALID_EVIDENCE."""
     obs, info_reset = env.reset(seed=state.seed,
                                 options={"init_pitch_rad": np.radians(state.init_pitch_deg)})
     _apply_extra_initial_conditions(env, state)
-    # Capture initial qpos/qvel AFTER both the rotate-about-axle and the extra
-    # variant tweaks; this is what tests compare for distinctness.
     init_qpos = env.data.qpos.copy()
     init_qvel = env.data.qvel.copy()
-    # Re-sync obs after any qpos/qvel tweaks.
     import mujoco
     mujoco.mj_forward(env.model, env.data)
     obs = env._get_obs()
+
+    sim_time_start_s = float(env.data.time)
 
     pitches = []
     xs = []
@@ -87,11 +96,24 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
         a = np.asarray(a, dtype=np.float32).reshape(-1)
         obs, r, terminated, truncated, info = env.step(a)
         total_reward += float(r)
+
+        # Required fields (fail closed if missing, don't let KeyError bubble).
+        required_top = ("pitch_deg", "fN_L_N", "fN_R_N",
+                        "action_normalised", "actuator_force_wheel_L",
+                        "actuator_force_wheel_R", "torso_contact", "leg_contact",
+                        "substep_events")
+        for k in required_top:
+            if k not in info:
+                raise RolloutDataCorruptError(f"info missing required field {k!r}")
+        ev = info["substep_events"]
+        for k in ("min_fN_L", "min_fN_R", "torso_contact_ever", "leg_contact_ever"):
+            if k not in ev:
+                raise RolloutDataCorruptError(f"substep_events missing required field {k!r}")
+
         pitches.append(float(info["pitch_deg"]))
         xs.append(float(env.data.qpos[0]))
         fL_end.append(float(info["fN_L_N"]))
         fR_end.append(float(info["fN_R_N"]))
-        ev = info["substep_events"]
         substep_min_fL.append(float(ev["min_fN_L"]))
         substep_min_fR.append(float(ev["min_fN_R"]))
         torso_touch.append(int(bool(info["torso_contact"]) or bool(ev["torso_contact_ever"])))
@@ -103,6 +125,8 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
             termination_reason = info["termination_reason"]
         if terminated or truncated:
             break
+
+    sim_time_end_s = float(env.data.time)
 
     n = len(pitches)
     dt = 1.0 / env.env_cfg.control_hz
@@ -126,6 +150,8 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
         terminated=bool(terminated), truncated=bool(truncated),
         substep_min_fN_L_N=smL, substep_min_fN_R_N=smR,
         actuator_force_wheel_L_Nm=afL, actuator_force_wheel_R_Nm=afR,
+        sim_time_start_s=sim_time_start_s,
+        sim_time_end_s=sim_time_end_s,
     )
     return HeldoutRollout(
         state=state, trace=trace,

@@ -25,4 +25,5 @@ exec env \
       tests/test_rl_milestone_2_2a.py \
       tests/test_rl_milestone_2_2a_1.py \
       tests/test_rl_milestone_2_2a_2.py \
+      tests/test_rl_milestone_2_2a_3.py \
       "$@"

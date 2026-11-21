@@ -17,6 +17,7 @@ after independent Codex review of Milestone 1.6.
 | 2.2A. Pipeline correction + experimental readiness (111 tests, env v2) | ✅ complete |
 | 2.2A.1. Experimental integrity release gates (140 tests) | ✅ complete |
 | 2.2A.2. End-to-end release integration (169 tests, real training→selection→reload) | ✅ complete |
+| 2.2A.3. Final release-path corrections (188 tests, executable runner) | ✅ complete |
 | 2.2B. Controlled training study (4 arms × 3 seeds × 3 budgets) | ⏳ not started |
 | 3. Full locomotion / disturbance curriculum | ⏳ not started |
 | 4. Isaac Sim parity (optional) | ⏳ not started |
@@ -29,8 +30,9 @@ Docs:
 - [`docs/ppo_milestone_2_2a.md`](docs/ppo_milestone_2_2a.md) — Milestone 2.2A pipeline-correction report
 - [`docs/ppo_milestone_2_2a_1.md`](docs/ppo_milestone_2_2a_1.md) — Milestone 2.2A.1 experimental-integrity release gates
 - [`docs/ppo_milestone_2_2a_2.md`](docs/ppo_milestone_2_2a_2.md) — Milestone 2.2A.2 end-to-end integration
+- [`docs/ppo_milestone_2_2a_3.md`](docs/ppo_milestone_2_2a_3.md) — Milestone 2.2A.3 final release-path corrections
 
-Git tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553), `milestone-2.2a.1-baseline` (85b00fc).
+Git tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553), `milestone-2.2a.1-baseline` (85b00fc), `milestone-2.2a.2-baseline` (b4fca14).
 
 ## Robot at a glance
 
@@ -63,15 +65,16 @@ rl/envs/wheel_legged_balance.py      Gymnasium env (v1 legacy / v2 corrected)
 rl/policies/lqr_policy.py            LQR baseline wrapped as an SB3-style policy
 rl/rewards.py                        Weighted reward (original + revised variants)
 rl/normalization.py                  Fixed-engineering observation scaling
-rl/success_criteria.py               STRICT physical success grader (M2.2A.2 substep-min + duration + actuator_force)
-rl/heldout_suite.py                  Versioned 15-state held-out suite (M2.2A.2)
-rl/heldout_rollout.py                Shared helper to record full EpisodeTrace (M2.2A.2)
-rl/checkpoint_selection.py           Reward-invariant physical ranking
-rl/checkpoint_metadata.py            Per-checkpoint metadata + pairing enforcement (M2.2A.2)
+rl/success_criteria.py               STRICT physical grader + VALID/INVALID verdict + sim-time cross-check
+rl/heldout_suite.py                  Versioned 15-state v2 + 5-state v1 legacy adapter
+rl/heldout_rollout.py                Shared helper to record full EpisodeTrace (raises RolloutDataCorruptError)
+rl/checkpoint_selection.py           Reward-invariant physical ranking (demotes non-finite metrics)
+rl/checkpoint_metadata.py            Per-checkpoint metadata + pairing enforcement
 rl/manifest.py                       Run manifest + status machine
-rl/run_experiment.py                 Executable experiment matrix with --dry-run (M2.2A.2)
-rl/train_ppo.py                      POST-UPDATE training loop + end-of-training selection
-rl/evaluate.py                       Evaluator with metadata-enforced loading
+rl/provenance.py                     Git SHA + dirty flag + source hash + MJCF hash
+rl/run_experiment.py                 Executable experiment runner (--dry-run, --run-arm, --run-stage)
+rl/train_ppo.py                      POST-UPDATE loop, portable best, authoritative metadata
+rl/evaluate.py                       Metadata-authoritative evaluator with --counterfactual escape
 rl/configs/ppo_balance.yaml          Default PPO + env + reward configuration
 rl/configs/experiments_2_2b.yaml     Single-factor 2.2B experiment matrix (4 arms × 3 seeds × 3 budgets)
 scripts/run_demo.py                  Milestone 1 headless demo: passive drop + PD
@@ -87,6 +90,7 @@ tests/test_rl_environment.py         Milestone 2.1 RL-env tests (20)
 tests/test_rl_milestone_2_2a.py      Milestone 2.2A regression tests (20)
 tests/test_rl_milestone_2_2a_1.py    Milestone 2.2A.1 release-gate tests (29)
 tests/test_rl_milestone_2_2a_2.py    Milestone 2.2A.2 end-to-end + regression (29)
+tests/test_rl_milestone_2_2a_3.py    Milestone 2.2A.3 final release-path (19)
 docs/model_validation.md             Milestone 1 physics docs
 docs/equilibrium_analysis.md         Milestone 1.6 equilibrium + LQR derivation
 docs/balance_readiness.md            Milestone 1.6 PASS/FAIL report
@@ -94,6 +98,7 @@ docs/ppo_milestone_2_1.md            Milestone 2.1 PPO pilot + LQR comparison re
 docs/ppo_milestone_2_2a.md           Milestone 2.2A correction report + 2.2B plan
 docs/ppo_milestone_2_2a_1.md         Milestone 2.2A.1 release-gate report
 docs/ppo_milestone_2_2a_2.md         Milestone 2.2A.2 end-to-end integration report
+docs/ppo_milestone_2_2a_3.md         Milestone 2.2A.3 final release-path report
 runs/balance_demo/*.csv              Per-step CSV logs from the balance demo
 runs/pilot_*/                        PPO training artifacts (gitignored)
 README.md                            This file
@@ -153,19 +158,22 @@ installed. `scripts/test.sh` drops `PYTHONPATH` only for the pytest
 process; it does not modify your shell, ROS 2 configuration, or anything
 global.
 
-Latest result: **169 tests pass** (71 physics + 98 RL). Milestone 2.2A.2
-closes the production integration path: real PPO training now runs
-post-optimizer-update checkpoint saves, executes the strict 15-state v2
-held-out physical evaluation, applies the reward-invariant physical
-ranking, saves the best model into `runs/<id>/best/` with metadata
-sidecar, and the public evaluator reloads that best model through a
-hash-verified pairing check (model SHA-1 and VecNormalize SHA-1 are
-pinned in the metadata). The executable experiment runner enumerates the
-12 Stage-1 Milestone 2.2B jobs with 4 distinct effective-configuration
-hashes. Strict grader rejects every adversarial case Codex supplied,
-including duration mismatch, horizon mismatch, NaN in actions,
-substep-min dips, and NaN in actuator_force. **PASS** release
-recommendation for Milestone 2.2B. See `docs/ppo_milestone_2_2a_2.md`.
+Latest result: **188 tests pass** (71 physics + 117 RL). Milestone 2.2A.3
+closes the last release-path defects: the strict physical grader now
+distinguishes `VALID_SUCCESS` / `VALID_FAILURE` / `INVALID_EVIDENCE`,
+cross-checks MuJoCo `data.time` against the trace's claimed duration,
+and raises `RolloutDataCorruptError` instead of a silent `KeyError`
+when info fields are missing. Checkpoint metadata is authoritative for
+evaluation configuration; the public evaluator raises
+`FaithfulReplayViolation` on any CLI/YAML conflict, with an explicit
+`--counterfactual` escape hatch for cross-reward research. `best/` is
+self-contained: metadata is rewritten to local paths and SHA-1s are
+recomputed, so deleting the source checkpoint does not break reload.
+The experiment runner's `--run-arm/--run-seed/--run-budget` and
+`--run-stage 1` modes execute jobs with explicit `--total-timesteps`
+forwarding; the trainer never relies on `--pilot`'s 50 k default.
+Provenance now records `git_sha + git_dirty + source_hash + mjcf_hash`
+in every manifest. **PASS — GO for Stage 1.** See `docs/ppo_milestone_2_2a_3.md`.
 
 ## Milestone 1.6 performance (10 s rollout, 100 Hz control)
 

@@ -76,8 +76,37 @@ def heldout_initial_conditions() -> List[Tuple[float, int]]:
     return out
 
 
+def _demote_non_finite(scores: List[CheckpointScore]) -> List[CheckpointScore]:
+    """Mark any candidate with a non-finite ranking value as ineligible.
+    This is a defence-in-depth check: the scorer already rejects these, but
+    a direct caller of rank_checkpoints must not silently accept NaN-ranked
+    candidates."""
+    import math
+    out = []
+    for s in scores:
+        if s.rejection_reason is None:
+            vals = (s.pass_rate, s.peak_x_m, s.rms_pitch_window_deg, s.rms_wheel_tau_Nm)
+            if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in vals):
+                s = CheckpointScore(
+                    checkpoint_path=s.checkpoint_path,
+                    pass_rate=s.pass_rate, peak_x_m=s.peak_x_m,
+                    rms_pitch_window_deg=s.rms_pitch_window_deg,
+                    rms_wheel_tau_Nm=s.rms_wheel_tau_Nm,
+                    mean_training_env_reward=s.mean_training_env_reward,
+                    mean_eval_env_reward=s.mean_eval_env_reward,
+                    n_eval_episodes=s.n_eval_episodes,
+                    rejection_reason=f"non_finite_ranking_metric({vals})",
+                )
+        out.append(s)
+    return out
+
+
 def rank_checkpoints(scores: List[CheckpointScore]) -> List[CheckpointScore]:
-    """Return scores sorted best-first. Ineligible checkpoints go last."""
+    """Return scores sorted best-first. Ineligible checkpoints go last.
+
+    Milestone 2.2A.3: any candidate with a non-finite metric is demoted to
+    ineligible before sorting, so it cannot be selected as best."""
+    scores = _demote_non_finite(scores)
     eligible = [s for s in scores if s.rejection_reason is None]
     ineligible = [s for s in scores if s.rejection_reason is not None]
     eligible_sorted = sorted(eligible, key=lambda s: s.ranking_tuple())

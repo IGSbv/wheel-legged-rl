@@ -76,11 +76,13 @@ from rl.checkpoint_selection import (
     CheckpointScore, rank_checkpoints, select_best_checkpoint, write_selection_report,
 )
 from rl.checkpoint_metadata import (
-    write_metadata, enforce_pairing, effective_config_hash, PIPELINE_REVISION,
+    write_metadata, read_metadata, enforce_pairing,
+    effective_config_hash, PIPELINE_REVISION,
 )
 from rl.manifest import (
     RunManifest, RunStatus, build_manifest, allocate_run_dir,
 )
+from rl.provenance import full_provenance
 
 
 DEFAULT_CFG_PATH = REPO / "rl" / "configs" / "ppo_balance.yaml"
@@ -304,13 +306,17 @@ def _score_checkpoint(cfg: dict,
         a, _ = model.predict(obs_in, deterministic=True)
         return np.asarray(a, dtype=np.float32)
 
+    from rl.heldout_rollout import RolloutDataCorruptError
+    from rl.success_criteria import VERDICT_INVALID
+
     env = _build_eval_env(cfg)
     passes = 0; peak_xs = []; rms_pitches = []; rms_taus = []
     eval_rewards = []
-    for state in heldout_v2_states():
-        roll = run_heldout_episode(env, state, policy)
-        if not np.all(np.isfinite(roll.trace.pitches_deg)) or \
-           not np.all(np.isfinite(roll.trace.xs_m)):
+    all_states = list(heldout_v2_states())
+    for state in all_states:
+        try:
+            roll = run_heldout_episode(env, state, policy)
+        except RolloutDataCorruptError as e:
             return CheckpointScore(
                 checkpoint_path=str(model_path),
                 pass_rate=0.0, peak_x_m=float("inf"),
@@ -318,9 +324,30 @@ def _score_checkpoint(cfg: dict,
                 rms_wheel_tau_Nm=float("inf"),
                 mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
                 n_eval_episodes=0,
-                rejection_reason=f"nan_or_inf_in_episode({state.name})",
+                rejection_reason=f"rollout_data_corrupt({state.name}:{e})",
             )
+        except Exception as e:
+            return CheckpointScore(
+                checkpoint_path=str(model_path),
+                pass_rate=0.0, peak_x_m=float("inf"),
+                rms_pitch_window_deg=float("inf"),
+                rms_wheel_tau_Nm=float("inf"),
+                mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
+                n_eval_episodes=0,
+                rejection_reason=f"rollout_exception({state.name}:{type(e).__name__}:{e})",
+            )
+
         res = evaluate_episode(roll.trace)
+        if res.verdict == VERDICT_INVALID:
+            return CheckpointScore(
+                checkpoint_path=str(model_path),
+                pass_rate=0.0, peak_x_m=float("inf"),
+                rms_pitch_window_deg=float("inf"),
+                rms_wheel_tau_Nm=float("inf"),
+                mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
+                n_eval_episodes=0,
+                rejection_reason=f"invalid_evidence({state.name}:{res.reasons[:3]})",
+            )
         if res.passed:
             passes += 1
         peak_xs.append(roll.peak_x_m)
@@ -328,13 +355,31 @@ def _score_checkpoint(cfg: dict,
         rms_taus.append(roll.rms_actuator_force_Nm)
         eval_rewards.append(roll.total_env_reward)
 
-    n = len(heldout_v2_states())
+    # Aggregate ranking metrics must be finite.
+    agg_peak_x = float(np.max(peak_xs)) if peak_xs else float("inf")
+    agg_rms_pitch = float(np.sqrt(np.mean(np.array(rms_pitches) ** 2))) if rms_pitches else float("inf")
+    agg_rms_tau = float(np.sqrt(np.mean(np.array(rms_taus) ** 2))) if rms_taus else float("inf")
+    for name, v in [("peak_x_m", agg_peak_x),
+                    ("rms_pitch_window_deg", agg_rms_pitch),
+                    ("rms_wheel_tau_Nm", agg_rms_tau)]:
+        if not np.isfinite(v):
+            return CheckpointScore(
+                checkpoint_path=str(model_path),
+                pass_rate=0.0, peak_x_m=float("inf"),
+                rms_pitch_window_deg=float("inf"),
+                rms_wheel_tau_Nm=float("inf"),
+                mean_training_env_reward=0.0, mean_eval_env_reward=0.0,
+                n_eval_episodes=0,
+                rejection_reason=f"non_finite_ranking_metric({name}={v})",
+            )
+
+    n = len(all_states)
     return CheckpointScore(
         checkpoint_path=str(model_path),
         pass_rate=passes / n,
-        peak_x_m=float(np.max(peak_xs)),                      # aggregate across episodes
-        rms_pitch_window_deg=float(np.sqrt(np.mean(np.array(rms_pitches) ** 2))),
-        rms_wheel_tau_Nm=float(np.sqrt(np.mean(np.array(rms_taus) ** 2))),
+        peak_x_m=agg_peak_x,
+        rms_pitch_window_deg=agg_rms_pitch,
+        rms_wheel_tau_Nm=agg_rms_tau,
         mean_training_env_reward=0.0,
         mean_eval_env_reward=float(np.mean(eval_rewards)),
         n_eval_episodes=n,
@@ -372,8 +417,18 @@ def train(args):
     run_dir = allocate_run_dir(base_runs, arm, seed)
     print(f"[train_ppo] run_dir = {run_dir}")
 
-    total_steps_requested = int(cfg["training"]["smoke_total_timesteps"] if args.smoke
-                                else cfg["training"]["pilot_total_timesteps"])
+    # Explicit --total-timesteps wins. Otherwise fall back to the YAML
+    # smoke/pilot budget.
+    if getattr(args, "total_timesteps", None) is not None:
+        total_steps_requested = int(args.total_timesteps)
+    elif args.smoke:
+        total_steps_requested = int(cfg["training"]["smoke_total_timesteps"])
+    elif args.pilot:
+        total_steps_requested = int(cfg["training"]["pilot_total_timesteps"])
+    else:
+        raise ValueError(
+            "no training budget: supply --total-timesteps N, or --smoke, or --pilot"
+        )
 
     manifest = build_manifest(
         run_dir, arm=arm, seed=seed,
@@ -388,6 +443,7 @@ def train(args):
         cfg["reward"], cfg["ppo"], cfg["env"]["version"], obs_norm_mode, log_std_init_val,
     )
     manifest.extra["heldout_suite_fingerprint"] = HELDOUT_SUITE_V2_FINGERPRINT
+    manifest.extra["provenance"] = full_provenance()
     manifest.save()
 
     def _handler(signum, frame):
@@ -516,15 +572,35 @@ def train(args):
             best_src = Path(best.checkpoint_path)
             best_dst = best_dir / "model.zip"
             shutil.copy2(best_src, best_dst)
-            shutil.copy2(best_src.with_suffix(".zip.meta.json"),
-                         best_dst.with_suffix(".zip.meta.json"))
+            # Determine the paired normaliser BEFORE rewriting the meta.
+            local_vn_path: Optional[Path] = None
             if obs_norm_mode == "vec_normalize":
-                # Copy the matching VecNormalize pkl.
                 src_vn = best_src.with_suffix(".vecnormalize.pkl")
                 if not src_vn.exists() and best_src.name == "model_final.zip" and final_vn is not None:
                     src_vn = final_vn
                 if src_vn.exists():
-                    shutil.copy2(src_vn, best_dir / "vec_normalize.pkl")
+                    local_vn_path = best_dir / "vec_normalize.pkl"
+                    shutil.copy2(src_vn, local_vn_path)
+            # Write a FRESH metadata JSON pointing at the LOCAL copies. This
+            # makes best/ self-contained: removing the original source checkpoint
+            # or its normaliser does not break reload.
+            src_md = read_metadata(best_src)
+            write_metadata(
+                best_dst,
+                env_version=src_md["env_version"],
+                obs_norm=src_md["obs_norm"],
+                reward_cfg=src_md["reward_cfg"],
+                ppo_cfg=src_md["ppo_cfg"],
+                training_seed=src_md["training_seed"],
+                completed_optimizer_updates=src_md["completed_optimizer_updates"],
+                collected_transitions=src_md["collected_transitions"],
+                env_source_rev=src_md.get("env_source_rev"),
+                vec_normalize_path=local_vn_path,       # LOCAL path, not source
+                heldout_suite_fingerprint=src_md.get("heldout_suite_fingerprint", ""),
+                extra={"copied_from": str(best_src),
+                       "selected_rationale": rationale,
+                       "portable_best": True},
+            )
             manifest.best_checkpoint_path = str(best_dst)
             manifest.best_checkpoint_rationale = rationale
             # Verify the pairing on the chosen best copy.
@@ -575,6 +651,8 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--pilot", action="store_true")
+    mode.add_argument("--total-timesteps", type=int, default=None,
+                      help="Explicit training budget (overrides YAML smoke/pilot defaults).")
     ap.add_argument("--arm", type=str, default=None)
     ap.add_argument("--env-version", type=str, default=None, choices=["v1", "v2"])
     ap.add_argument("--obs-norm", type=str, default=None,

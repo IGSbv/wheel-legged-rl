@@ -309,7 +309,9 @@ def test_experiment_runner_dry_run_lists_12_stage1_jobs():
     assert "Distinct arm config hashes: 4" in r.stdout
 
 
-def test_experiment_runner_refuses_to_launch_training():
+def test_experiment_runner_requires_explicit_action():
+    """With no --dry-run / --run-arm / --run-stage flags, the runner must
+    refuse to pick a default behaviour."""
     r = subprocess.run(
         [sys.executable, "-m", "rl.run_experiment"],
         capture_output=True, text=True,
@@ -317,7 +319,7 @@ def test_experiment_runner_refuses_to_launch_training():
         cwd=str(REPO), timeout=60,
     )
     assert r.returncode != 0
-    assert "refuses to launch training" in (r.stdout + r.stderr)
+    assert "no action" in (r.stdout + r.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -355,6 +357,7 @@ def test_end_to_end_training_runs_selection_and_saves_best(tiny_cfg_path, tmp_pa
     class Args:
         config = str(tiny_cfg_path)
         smoke = True; pilot = False
+        total_timesteps = None
         arm = "integration_test"
         env_version = "v2"; obs_norm = "none"
         position_loss = "quad"; terminal_mode = "bounded"
