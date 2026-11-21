@@ -224,7 +224,8 @@ def _make_term_cfg(cfg: dict) -> TerminationConfig:
     )
 
 
-def _build_training_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str):
+def _build_training_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str,
+                        episode_log_dir: Path | None = None):
     env_cfg = _make_env_cfg(cfg, seed)
     reward_cfg = _make_reward_cfg(cfg)
     term_cfg = _make_term_cfg(cfg)
@@ -235,7 +236,8 @@ def _build_training_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str):
             e.reset(seed=seed + 1000 * i)
             if obs_norm_mode == "fixed_engineering":
                 e = FixedEngineeringObsWrapper(e)
-            return Monitor(e)
+            filename = str(episode_log_dir / f"env_{i}") if episode_log_dir else None
+            return Monitor(e, filename=filename)
         return _init
     vec = DummyVecEnv([make(i) for i in range(n_envs)])
     if obs_norm_mode == "vec_normalize":
@@ -458,7 +460,9 @@ def train(args):
     best_dir = run_dir / "best"
 
     try:
-        vec = _build_training_env(cfg, seed, n_envs, obs_norm_mode)
+        episode_log_dir = run_dir / "episodes"
+        episode_log_dir.mkdir()
+        vec = _build_training_env(cfg, seed, n_envs, obs_norm_mode, episode_log_dir)
 
         model = PPO(
             policy=cfg["ppo"]["policy"], env=vec,

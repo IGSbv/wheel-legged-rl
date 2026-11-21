@@ -257,7 +257,7 @@ def _validate_dispatch_plan(args, data):
             jobs = [j for j in jobs if j.requested_timesteps == _STAGE_1_BUDGET]
         elif effective_stage == "all":
             pass   # keep all
-        elif effective_stage == "2":
+        elif effective_stage in {"2", "3"}:
             jobs = [j for j in jobs
                     if j.requested_timesteps == _STAGE_2_BUDGET and j.arm in _STAGE_2_ARMS]
         else:
@@ -275,18 +275,23 @@ def _validate_dispatch_plan(args, data):
                     for arm in _STAGE_2_ARMS for seed in (42, 43, 44)}
         if {(j.arm, j.seed, j.requested_timesteps) for j in jobs} != expected:
             sys.exit("ERROR: Stage 2 requires the six matched 150k jobs")
+    if effective_stage == "3":
+        expected = {(arm, seed, _STAGE_2_BUDGET)
+                    for arm in _STAGE_2_ARMS for seed in range(45, 50)}
+        if {(j.arm, j.seed, j.requested_timesteps) for j in jobs} != expected:
+            sys.exit("ERROR: Stage 3 requires exactly the ten paired 150k jobs")
     return jobs, effective_stage
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default=str(REPO / "rl" / "configs" / "experiments_2_2b.yaml"))
+    ap.add_argument("--config", type=Path)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--list", action="store_true",
                     help="Alias for --dry-run (print resolved jobs).")
     # NB: default=None so we can detect "not supplied" and reject conflicts
     # with --run-stage. The effective default is still "1".
-    ap.add_argument("--stage", choices=["1", "2", "all"], default=None,
+    ap.add_argument("--stage", choices=["1", "2", "3", "all"], default=None,
                     dest="stage_supplied")
     ap.add_argument("--include-combined", action="store_true")
     ap.add_argument("--python", default=sys.executable)
@@ -294,11 +299,13 @@ def main():
                     help="Run exactly one job specified by --run-arm/--run-seed/--run-budget.")
     ap.add_argument("--run-seed", type=int, default=None)
     ap.add_argument("--run-budget", type=int, default=None)
-    ap.add_argument("--run-stage", type=str, default=None, choices=["1", "2"],
+    ap.add_argument("--run-stage", type=str, default=None, choices=["1", "2", "3"],
                     help="Run the selected stage sequentially.")
     args = ap.parse_args()
 
-    data = load_and_validate(Path(args.config))
+    stage3 = (args.run_stage or args.stage_supplied) == "3"
+    default_matrix = "experiments_stage3.yaml" if stage3 else "experiments_2_2b.yaml"
+    data = load_and_validate(args.config or REPO / "rl" / "configs" / default_matrix)
     jobs, effective_stage = _validate_dispatch_plan(args, data)
 
     if args.dry_run or args.list:

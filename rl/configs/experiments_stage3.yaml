@@ -1,0 +1,21 @@
+experiments:
+  - name: control_original
+    cli:
+      env_version: v2
+      reward_variant: original
+      position_loss: quad
+      terminal_mode: legacy
+      obs_norm: none
+      log_std_init: 0.0
+    seeds: [45, 46, 47, 48, 49]
+    budgets: [150000]
+  - name: normalized_obs_only
+    cli:
+      env_version: v2
+      reward_variant: original
+      position_loss: quad
+      terminal_mode: legacy
+      obs_norm: fixed_engineering
+      log_std_init: 0.0
+    seeds: [45, 46, 47, 48, 49]
+    budgets: [150000]
