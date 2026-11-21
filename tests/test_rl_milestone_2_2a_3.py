@@ -266,9 +266,12 @@ def test_portable_best_survives_source_deletion(tmp_path):
     shutil.rmtree(src_dir)
     assert not src_ckpt.exists() and not src_vn.exists()
 
-    # best must still be loadable.
+    # best must still be loadable; metadata may now use a relative path, so
+    # resolve against the checkpoint's current location.
     md = enforce_pairing(best_ckpt, cli_obs_norm="vec_normalize", cli_env_version="v2")
-    assert Path(md["vec_normalize_path"]).exists()
+    from rl.checkpoint_metadata import resolve_vec_normalize_path
+    vn_resolved = resolve_vec_normalize_path(best_ckpt, md)
+    assert vn_resolved is not None and vn_resolved.exists()
 
 
 # ---------------------------------------------------------------------------

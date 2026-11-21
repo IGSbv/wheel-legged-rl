@@ -52,6 +52,7 @@ from rl.heldout_suite import (
 from rl.heldout_rollout import run_heldout_episode, RolloutDataCorruptError
 from rl.checkpoint_metadata import (
     enforce_pairing, read_metadata, CheckpointPairingError,
+    resolve_vec_normalize_path,
 )
 
 
@@ -132,7 +133,10 @@ def _resolve_replay_config(args, cfg_yaml: dict) -> dict:
                              legacy_v1_ok=args.legacy_v1)
         resolved["env_version"] = md["env_version"]
         resolved["obs_norm"] = md["obs_norm"]
-        resolved["vec_normalize_path"] = Path(md["vec_normalize_path"]) if md.get("vec_normalize_path") else None
+        # Relative vec_normalize_path in metadata is resolved against the
+        # checkpoint's actual on-disk location so a moved best/ bundle
+        # still works.
+        resolved["vec_normalize_path"] = resolve_vec_normalize_path(Path(args.model), md)
         resolved["reward_cfg"] = dict(md.get("reward_cfg", {}))
         resolved["heldout_suite_fingerprint"] = md.get("heldout_suite_fingerprint", "")
         resolved["from_metadata"] = True

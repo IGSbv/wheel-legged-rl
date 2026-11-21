@@ -18,6 +18,7 @@ after independent Codex review of Milestone 1.6.
 | 2.2A.1. Experimental integrity release gates (140 tests) | ✅ complete |
 | 2.2A.2. End-to-end release integration (169 tests, real training→selection→reload) | ✅ complete |
 | 2.2A.3. Final release-path corrections (188 tests, executable runner) | ✅ complete |
+| 2.2A.4. Production release hardening (202 tests, portable best, Stage 1 guard) | ✅ complete |
 | 2.2B. Controlled training study (4 arms × 3 seeds × 3 budgets) | ⏳ not started |
 | 3. Full locomotion / disturbance curriculum | ⏳ not started |
 | 4. Isaac Sim parity (optional) | ⏳ not started |
@@ -31,8 +32,9 @@ Docs:
 - [`docs/ppo_milestone_2_2a_1.md`](docs/ppo_milestone_2_2a_1.md) — Milestone 2.2A.1 experimental-integrity release gates
 - [`docs/ppo_milestone_2_2a_2.md`](docs/ppo_milestone_2_2a_2.md) — Milestone 2.2A.2 end-to-end integration
 - [`docs/ppo_milestone_2_2a_3.md`](docs/ppo_milestone_2_2a_3.md) — Milestone 2.2A.3 final release-path corrections
+- [`docs/ppo_milestone_2_2a_4.md`](docs/ppo_milestone_2_2a_4.md) — Milestone 2.2A.4 production release hardening
 
-Git tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553), `milestone-2.2a.1-baseline` (85b00fc), `milestone-2.2a.2-baseline` (b4fca14).
+Git tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553), `milestone-2.2a.1-baseline` (85b00fc), `milestone-2.2a.2-baseline` (b4fca14), `milestone-2.2a.3-baseline` (3cb9236).
 
 ## Robot at a glance
 
@@ -91,6 +93,7 @@ tests/test_rl_milestone_2_2a.py      Milestone 2.2A regression tests (20)
 tests/test_rl_milestone_2_2a_1.py    Milestone 2.2A.1 release-gate tests (29)
 tests/test_rl_milestone_2_2a_2.py    Milestone 2.2A.2 end-to-end + regression (29)
 tests/test_rl_milestone_2_2a_3.py    Milestone 2.2A.3 final release-path (19)
+tests/test_rl_milestone_2_2a_4.py    Milestone 2.2A.4 production hardening (14)
 docs/model_validation.md             Milestone 1 physics docs
 docs/equilibrium_analysis.md         Milestone 1.6 equilibrium + LQR derivation
 docs/balance_readiness.md            Milestone 1.6 PASS/FAIL report
@@ -99,6 +102,7 @@ docs/ppo_milestone_2_2a.md           Milestone 2.2A correction report + 2.2B pla
 docs/ppo_milestone_2_2a_1.md         Milestone 2.2A.1 release-gate report
 docs/ppo_milestone_2_2a_2.md         Milestone 2.2A.2 end-to-end integration report
 docs/ppo_milestone_2_2a_3.md         Milestone 2.2A.3 final release-path report
+docs/ppo_milestone_2_2a_4.md         Milestone 2.2A.4 production hardening report
 runs/balance_demo/*.csv              Per-step CSV logs from the balance demo
 runs/pilot_*/                        PPO training artifacts (gitignored)
 README.md                            This file
@@ -158,7 +162,15 @@ installed. `scripts/test.sh` drops `PYTHONPATH` only for the pytest
 process; it does not modify your shell, ROS 2 configuration, or anything
 global.
 
-Latest result: **188 tests pass** (71 physics + 117 RL). Milestone 2.2A.3
+Latest result: **202 tests pass** (71 physics + 131 RL). Milestone 2.2A.4
+closed the final four production release defects: all-invalid training now
+sets manifest FAILED and exits nonzero (preserving diagnostics and
+preventing a fake best artifact); `--run-stage 1 --stage all` is rejected
+pre-dispatch; portable best bundles use relative `vec_normalize_path`
+in metadata so the entire directory can be relocated; and runner
+artifact directories are UUID-suffixed with `mkdir(exist_ok=False)` to
+prevent log collisions. **GO for Stage 1**. See
+`docs/ppo_milestone_2_2a_4.md`. (Milestone 2.2A.3 history below.) Milestone 2.2A.3
 closes the last release-path defects: the strict physical grader now
 distinguishes `VALID_SUCCESS` / `VALID_FAILURE` / `INVALID_EVIDENCE`,
 cross-checks MuJoCo `data.time` against the trace's claimed duration,

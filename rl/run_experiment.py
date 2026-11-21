@@ -182,8 +182,14 @@ def _execute_job(job: JobSpec, python: str, env: Dict[str, str],
                  log_dir: Path) -> Dict[str, Any]:
     """Launch one child, capture stdout/stderr, return outcome dict."""
     cmd = build_child_cmd(job, python)
-    log_dir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)   # idempotent; parent already exclusive
     log_path = log_dir / f"{job.arm}_s{job.seed}_b{job.requested_timesteps}.log"
+    if log_path.exists():
+        # Defensive: never overwrite a prior job's log. The runner directory
+        # is already uuid-suffixed so this should not happen; if it does, we
+        # suffix the log instead of clobbering.
+        import uuid as _uuid
+        log_path = log_dir / f"{job.arm}_s{job.seed}_b{job.requested_timesteps}_{_uuid.uuid4().hex[:6]}.log"
     print(f"\n[runner] launching: {' '.join(cmd)}")
     t0 = time.perf_counter()
     with open(log_path, "w") as log:
@@ -196,13 +202,82 @@ def _execute_job(job: JobSpec, python: str, env: Dict[str, str],
             "wall_seconds": wall, "log_path": str(log_path)}
 
 
+_STAGE_1_BUDGET = 50_000
+
+
+def _validate_dispatch_plan(args, data):
+    """Fail-fast validation before any child is launched.
+
+    Rules enforced here:
+      * --run-stage and --run-arm cannot coexist (different execution modes)
+      * --run-stage N forces --stage to the same N (default or matching);
+        a mismatch like `--run-stage 1 --stage all` is REJECTED.
+      * --run-seed / --run-budget are only meaningful with --run-arm
+      * --run-stage 1 maps to budget exactly 50 000 (12 jobs for the
+        current matrix); no 150 k / 500 k job may be dispatched under it.
+      * Duplicate job identities are rejected.
+    """
+    # Normalise stage sentinels: None means "not supplied".
+    stage_supplied = args.stage_supplied
+    run_stage = args.run_stage
+
+    if run_stage is not None and args.run_arm is not None:
+        sys.exit("ERROR: --run-stage and --run-arm are mutually exclusive execution modes")
+
+    if run_stage is not None and stage_supplied is not None and stage_supplied != run_stage:
+        sys.exit(
+            f"ERROR: --run-stage {run_stage} conflicts with --stage {stage_supplied}; "
+            f"remove --stage or pass --stage {run_stage}"
+        )
+
+    if (args.run_seed is not None or args.run_budget is not None) and args.run_arm is None:
+        sys.exit("ERROR: --run-seed/--run-budget require --run-arm")
+
+    # Expand the full plan once and verify job identities are unique.
+    jobs = expand_jobs(data, include_combined=args.include_combined)
+    identities = [(j.arm, j.seed, j.requested_timesteps) for j in jobs]
+    if len(set(identities)) != len(identities):
+        from collections import Counter
+        dups = [k for k, v in Counter(identities).items() if v > 1]
+        sys.exit(f"ERROR: duplicate job identities detected: {dups}")
+
+    # Compute the FILTERED plan (what will actually be shown / executed).
+    # When --run-arm selects a single job, the job identity itself selects;
+    # the stage filter is not applied so that budgets outside Stage 1 can be
+    # requested explicitly via --run-budget.
+    if args.run_arm is not None:
+        effective_stage = "single_job"
+    else:
+        effective_stage = run_stage if run_stage is not None else (stage_supplied or "1")
+        if effective_stage == "1":
+            jobs = [j for j in jobs if j.requested_timesteps == _STAGE_1_BUDGET]
+        elif effective_stage == "all":
+            pass   # keep all
+        elif effective_stage == "2":
+            jobs = [j for j in jobs if j.requested_timesteps > _STAGE_1_BUDGET]
+        else:
+            sys.exit(f"ERROR: unknown stage {effective_stage!r}")
+
+    # Final sanity: Stage 1 must contain exactly 4 arms * 3 seeds = 12 jobs.
+    if run_stage == "1":
+        if len(jobs) != 12:
+            sys.exit(
+                f"ERROR: Stage 1 must contain exactly 12 jobs (4 arms * 3 seeds); "
+                f"got {len(jobs)}. Check experiments_2_2b.yaml."
+            )
+    return jobs, effective_stage
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(REPO / "rl" / "configs" / "experiments_2_2b.yaml"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--list", action="store_true",
                     help="Alias for --dry-run (print resolved jobs).")
-    ap.add_argument("--stage", choices=["1", "2", "all"], default="1")
+    # NB: default=None so we can detect "not supplied" and reject conflicts
+    # with --run-stage. The effective default is still "1".
+    ap.add_argument("--stage", choices=["1", "2", "all"], default=None,
+                    dest="stage_supplied")
     ap.add_argument("--include-combined", action="store_true")
     ap.add_argument("--python", default=sys.executable)
     ap.add_argument("--run-arm", type=str, default=None,
@@ -210,14 +285,11 @@ def main():
     ap.add_argument("--run-seed", type=int, default=None)
     ap.add_argument("--run-budget", type=int, default=None)
     ap.add_argument("--run-stage", type=str, default=None, choices=["1"],
-                    help="Run ALL jobs in Stage 1 (budget <=50000) sequentially.")
+                    help="Run ALL jobs in Stage 1 (exactly 12 jobs, budget 50 000) sequentially.")
     args = ap.parse_args()
 
     data = load_and_validate(Path(args.config))
-    jobs = expand_jobs(data, include_combined=args.include_combined)
-
-    if args.stage == "1":
-        jobs = [j for j in jobs if j.requested_timesteps <= 50_000]
+    jobs, effective_stage = _validate_dispatch_plan(args, data)
 
     if args.dry_run or args.list:
         _print_dry_run_table(jobs)
@@ -226,13 +298,24 @@ def main():
             print(" ".join(build_child_cmd(j, args.python)))
         return 0
 
+    # Log the complete plan BEFORE launching any child.
+    print(f"[runner] effective_stage = {effective_stage}  "
+          f"(requested: stage={args.stage_supplied!r}, run_stage={args.run_stage!r})")
+    print(f"[runner] dispatch plan: {len(jobs)} jobs:")
+    for j in jobs:
+        print(f"  {j.arm:30s} seed={j.seed:>3d} budget={j.requested_timesteps:>7d}")
+
     # Child environment: strip PYTHONPATH (ROS leak protection), keep rest.
     child_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     child_env["PYTHONNOUSERSITE"] = "1"
     child_env["MUJOCO_GL"] = "disable"
 
+    # Unique runner log directory via UUID suffix (Defect 4: avoid collisions).
+    import uuid
     ts = time.strftime("%Y%m%d_%H%M%S")
-    log_dir = REPO / "runs" / f"experiment_{ts}"
+    run_id = f"experiment_{ts}_{uuid.uuid4().hex[:8]}"
+    log_dir = REPO / "runs" / run_id
+    log_dir.mkdir(parents=True, exist_ok=False)        # atomic exclusive
 
     # --- Single job -------------------------------------------------------
     if args.run_arm is not None:
@@ -251,7 +334,13 @@ def main():
         outcome = _execute_job(matched[0], args.python, child_env, log_dir)
         summary = {"stage": "single", "results": [outcome]}
         (log_dir / "summary.json").parent.mkdir(parents=True, exist_ok=True)
-        with open(log_dir / "summary.json", "w") as f:
+        summary_path = log_dir / "summary.json"
+        if summary_path.exists():
+            # Defence in depth: the runner directory is uuid-suffixed and
+            # was created with mkdir(exist_ok=False), so this should be
+            # unreachable; fail loudly rather than overwrite.
+            sys.exit(f"ERROR: summary.json already exists at {summary_path}")
+        with open(summary_path, "w") as f:
             json.dump(summary, f, indent=2, default=str)
         return 0 if outcome["status"] == "COMPLETED" else 1
 
@@ -266,7 +355,13 @@ def main():
                 break
         summary = {"stage": "1", "results": outcomes}
         (log_dir / "summary.json").parent.mkdir(parents=True, exist_ok=True)
-        with open(log_dir / "summary.json", "w") as f:
+        summary_path = log_dir / "summary.json"
+        if summary_path.exists():
+            # Defence in depth: the runner directory is uuid-suffixed and
+            # was created with mkdir(exist_ok=False), so this should be
+            # unreachable; fail loudly rather than overwrite.
+            sys.exit(f"ERROR: summary.json already exists at {summary_path}")
+        with open(summary_path, "w") as f:
             json.dump(summary, f, indent=2, default=str)
         failed = [o for o in outcomes if o["status"] == "FAILED"]
         return 1 if failed else 0

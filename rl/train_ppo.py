@@ -77,7 +77,7 @@ from rl.checkpoint_selection import (
 )
 from rl.checkpoint_metadata import (
     write_metadata, read_metadata, enforce_pairing,
-    effective_config_hash, PIPELINE_REVISION,
+    effective_config_hash, PIPELINE_REVISION, resolve_vec_normalize_path,
 )
 from rl.manifest import (
     RunManifest, RunStatus, build_manifest, allocate_run_dir,
@@ -567,6 +567,41 @@ def train(args):
         write_selection_report(run_dir / "selection_report.json",
                                scores, best, rationale)
 
+        if best is None:
+            # No eligible checkpoint: the training is NOT a successful
+            # experiment. Preserve every candidate's rejection reason, write
+            # a structured failure report, and fail the run (nonzero exit).
+            # The outer runner records the child as FAILED and stops Stage 1.
+            failure_payload = {
+                "run_id": manifest.run_id,
+                "reason": "no_eligible_checkpoint",
+                "candidate_count": len(scores),
+                "candidate_rejections": [
+                    {
+                        "checkpoint_path": s.checkpoint_path,
+                        "rejection_reason": s.rejection_reason,
+                        "pass_rate": s.pass_rate,
+                        "peak_x_m": s.peak_x_m,
+                        "rms_pitch_window_deg": s.rms_pitch_window_deg,
+                        "rms_wheel_tau_Nm": s.rms_wheel_tau_Nm,
+                    }
+                    for s in scores
+                ],
+            }
+            failure_path = run_dir / "selection_failure_report.json"
+            with open(failure_path, "w") as f:
+                json.dump(failure_payload, f, indent=2, default=str)
+            manifest.extra["error"] = "no_eligible_checkpoint"
+            manifest.extra["selection_failure_report"] = str(failure_path)
+            manifest.extra["selection_report"] = str(run_dir / "selection_report.json")
+            # Explicitly do NOT write runs/<id>/best/.  Preserve the periodic
+            # checkpoints for investigation.
+            manifest.set_status(RunStatus.FAILED)
+            print(f"[train_ppo] FAILED: no_eligible_checkpoint. See {failure_path}")
+            # sys.exit raises SystemExit which is not caught by `except Exception`
+            # above, so we exit with the intended nonzero code without the
+            # generic exception handler overwriting the manifest fields.
+            sys.exit(2)
         if best is not None:
             best_dir.mkdir(exist_ok=True)
             best_src = Path(best.checkpoint_path)
