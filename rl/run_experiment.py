@@ -148,6 +148,8 @@ def build_child_cmd(job: JobSpec, python: str) -> List[str]:
         "--obs-norm", job.obs_norm,
         "--log-std-init", str(job.log_std_init),
     ]
+    if job.requested_timesteps == _STAGE_2_BUDGET and job.arm in _STAGE_2_ARMS:
+        cmd.append("--require-valid-evidence")
     if job.terminal_mode:
         cmd += ["--terminal-mode", job.terminal_mode]
     if job.position_loss:
@@ -203,6 +205,8 @@ def _execute_job(job: JobSpec, python: str, env: Dict[str, str],
 
 
 _STAGE_1_BUDGET = 50_000
+_STAGE_2_BUDGET = 150_000
+_STAGE_2_ARMS = {"control_original", "normalized_obs_only"}
 
 
 def _validate_dispatch_plan(args, data):
@@ -254,7 +258,8 @@ def _validate_dispatch_plan(args, data):
         elif effective_stage == "all":
             pass   # keep all
         elif effective_stage == "2":
-            jobs = [j for j in jobs if j.requested_timesteps > _STAGE_1_BUDGET]
+            jobs = [j for j in jobs
+                    if j.requested_timesteps == _STAGE_2_BUDGET and j.arm in _STAGE_2_ARMS]
         else:
             sys.exit(f"ERROR: unknown stage {effective_stage!r}")
 
@@ -265,6 +270,11 @@ def _validate_dispatch_plan(args, data):
                 f"ERROR: Stage 1 must contain exactly 12 jobs (4 arms * 3 seeds); "
                 f"got {len(jobs)}. Check experiments_2_2b.yaml."
             )
+    if effective_stage == "2":
+        expected = {(arm, seed, _STAGE_2_BUDGET)
+                    for arm in _STAGE_2_ARMS for seed in (42, 43, 44)}
+        if {(j.arm, j.seed, j.requested_timesteps) for j in jobs} != expected:
+            sys.exit("ERROR: Stage 2 requires the six matched 150k jobs")
     return jobs, effective_stage
 
 
@@ -284,8 +294,8 @@ def main():
                     help="Run exactly one job specified by --run-arm/--run-seed/--run-budget.")
     ap.add_argument("--run-seed", type=int, default=None)
     ap.add_argument("--run-budget", type=int, default=None)
-    ap.add_argument("--run-stage", type=str, default=None, choices=["1"],
-                    help="Run ALL jobs in Stage 1 (exactly 12 jobs, budget 50 000) sequentially.")
+    ap.add_argument("--run-stage", type=str, default=None, choices=["1", "2"],
+                    help="Run the selected stage sequentially.")
     args = ap.parse_args()
 
     data = load_and_validate(Path(args.config))
@@ -345,15 +355,15 @@ def main():
         return 0 if outcome["status"] == "COMPLETED" else 1
 
     # --- Stage sweep ------------------------------------------------------
-    if args.run_stage == "1":
+    if args.run_stage is not None:
         outcomes = []
         for job in jobs:
             outcome = _execute_job(job, args.python, child_env, log_dir)
             outcomes.append(outcome)
             if outcome["status"] == "FAILED":
-                print(f"[runner] stopping Stage 1 sweep on first FAILED child.")
+                print(f"[runner] stopping stage sweep on first FAILED child.")
                 break
-        summary = {"stage": "1", "results": outcomes}
+        summary = {"stage": args.run_stage, "results": outcomes}
         (log_dir / "summary.json").parent.mkdir(parents=True, exist_ok=True)
         summary_path = log_dir / "summary.json"
         if summary_path.exists():

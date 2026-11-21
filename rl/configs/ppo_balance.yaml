@@ -56,6 +56,7 @@ ppo:
   verbose: 1
 
 training:
+  checkpoint_updates: [13, 37]     # matched Stage 2 post-update snapshots
   n_envs: 4                         # DummyVecEnv; chosen after benchmark
   smoke_total_timesteps: 10000
   pilot_total_timesteps: 50000

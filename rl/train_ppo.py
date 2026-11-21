@@ -488,6 +488,7 @@ def train(args):
 
         # Checkpoint at the first update that reaches each schedule target.
         save_every = max(1, int(cfg["training"]["save_freq"]) // chunk)
+        required_updates = set(cfg["training"].get("checkpoint_updates", []))
         callbacks = [PreClipActionLogger()]
         t0 = time.perf_counter()
 
@@ -496,11 +497,12 @@ def train(args):
                         callback=callbacks,
                         reset_num_timesteps=(u == 0),
                         progress_bar=False)
+            model.logger.dump(step=model.num_timesteps)
             manifest.rollouts_completed += 1
             manifest.updates_completed += 1
             manifest.actual_timesteps = chunk * manifest.updates_completed
             # POST-UPDATE periodic save.
-            if ((u + 1) % save_every == 0) or ((u + 1) == n_target_updates):
+            if (u + 1) in required_updates or (u + 1) % save_every == 0 or (u + 1) == n_target_updates:
                 ckpt_path = ckpt_dir / f"post_update_{manifest.updates_completed:05d}.zip"
                 model.save(str(ckpt_path))
                 vn_path: Optional[Path] = None
@@ -566,6 +568,11 @@ def train(args):
         best, rationale = select_best_checkpoint(scores)
         write_selection_report(run_dir / "selection_report.json",
                                scores, best, rationale)
+
+        if getattr(args, "require_valid_evidence", False) and any(
+            score.rejection_reason is not None for score in scores
+        ):
+            raise RuntimeError(f"Invalid candidate evidence in {run_dir / 'selection_report.json'}")
 
         if best is None:
             # No eligible checkpoint: the training is NOT a successful
@@ -697,6 +704,7 @@ def main():
                     choices=["legacy", "bounded", "scaled"])
     ap.add_argument("--log-std-init", type=float, default=None)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--require-valid-evidence", action="store_true")
     args = ap.parse_args()
     train(args)
 

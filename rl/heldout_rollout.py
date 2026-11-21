@@ -45,6 +45,7 @@ class HeldoutRollout:
     rms_actuator_force_Nm: float          # MEASURED, not commanded
     initial_qpos: np.ndarray              # debugging / distinctness verification
     initial_qvel: np.ndarray
+    peak_substep_pitch_deg: np.ndarray
 
 
 def _apply_extra_initial_conditions(env: WheelLeggedBalanceEnv, state: HeldoutState):
@@ -63,7 +64,8 @@ class RolloutDataCorruptError(RuntimeError):
 
 def run_heldout_episode(env: WheelLeggedBalanceEnv,
                         state: HeldoutState,
-                        policy: Callable[[np.ndarray], np.ndarray]) -> HeldoutRollout:
+                        policy: Callable[[np.ndarray], np.ndarray], *,
+                        initial_state: Optional[Tuple[np.ndarray, np.ndarray]] = None) -> HeldoutRollout:
     """Run a single deterministic rollout. Policy is called with the raw
     observation; the caller is responsible for any normalisation.
 
@@ -72,7 +74,10 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
     records the candidate as INVALID_EVIDENCE."""
     obs, info_reset = env.reset(seed=state.seed,
                                 options={"init_pitch_rad": np.radians(state.init_pitch_deg)})
-    _apply_extra_initial_conditions(env, state)
+    if initial_state is None:
+        _apply_extra_initial_conditions(env, state)
+    else:
+        env.data.qpos[:], env.data.qvel[:] = initial_state
     init_qpos = env.data.qpos.copy()
     init_qvel = env.data.qvel.copy()
     import mujoco
@@ -82,6 +87,7 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
     sim_time_start_s = float(env.data.time)
 
     pitches = []
+    peak_substep_pitch = []
     xs = []
     fL_end = []; fR_end = []
     substep_min_fL = []; substep_min_fR = []
@@ -111,6 +117,7 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
                 raise RolloutDataCorruptError(f"substep_events missing required field {k!r}")
 
         pitches.append(float(info["pitch_deg"]))
+        peak_substep_pitch.append(np.degrees(ev.get("max_pitch_abs", abs(np.radians(pitches[-1])))))
         xs.append(float(env.data.qpos[0]))
         fL_end.append(float(info["fN_L_N"]))
         fR_end.append(float(info["fN_R_N"]))
@@ -162,4 +169,5 @@ def run_heldout_episode(env: WheelLeggedBalanceEnv,
         rms_pitch_window_deg=rms_pitch,
         rms_actuator_force_Nm=tau_rms,
         initial_qpos=init_qpos, initial_qvel=init_qvel,
+        peak_substep_pitch_deg=np.asarray(peak_substep_pitch),
     )
