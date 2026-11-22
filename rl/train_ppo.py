@@ -208,6 +208,7 @@ def _make_env_cfg(cfg: dict, seed: int) -> EnvConfig:
         seed=seed,
         version=cfg["env"].get("version", "v2"),
         reset_distribution=cfg["env"].get("reset_distribution", ORIGINAL_RESET),
+        residual_limit_nm=cfg["env"].get("residual_limit_nm"),
     )
 
 
@@ -402,6 +403,8 @@ def _resolve_effective_config(cli_args, base_cfg: dict) -> dict:
     cfg = copy.deepcopy(base_cfg)
     if getattr(cli_args, "reset_distribution", None):
         cfg["env"]["reset_distribution"] = cli_args.reset_distribution
+    if getattr(cli_args, "residual_limit_nm", None) is not None:
+        cfg["env"]["residual_limit_nm"] = cli_args.residual_limit_nm
     if cli_args.env_version: cfg["env"]["version"] = cli_args.env_version
     if cli_args.obs_norm: cfg["env"]["obs_norm"] = cli_args.obs_norm
     if cli_args.position_loss: cfg["reward"]["position_loss"] = cli_args.position_loss
@@ -441,7 +444,28 @@ def train(args):
     checkpoint_extra = None
     from rl.stage4 import ARMS, stage4_config_hash, verify_training_config
     protocol = getattr(args, "reset_protocol", None)
-    if protocol:
+    residual_pilot = protocol in ("stage6", "stage6-smoke")
+    if residual_pilot:
+        from rl import stage6
+        checkpoint_extra = stage6.verify_training_config(arm, seed, total_steps_requested, cfg, protocol)
+        from rl.provenance import source_hash
+        from rl.stage6_suite import FINGERPRINT
+        from scripts.run_stage6 import check_parity, require_release
+
+        evidence = getattr(args, "stage6_evidence", None)
+        if evidence is None:
+            raise ValueError("Stage 6 training requires --stage6-evidence from the release runner")
+        digest = source_hash()
+        proof_config = {"provenance": {"source_hash": digest}, "pilot_suite_sha256": FINGERPRINT}
+        if protocol == stage6.SMOKE_PROTOCOL:
+            check_parity(evidence, proof_config)
+            base_runs = stage6.SMOKE_BASE / digest
+        else:
+            require_release(evidence, proof_config)
+            base_runs = stage6.CHECKPOINT_BASE
+    elif "residual_limit_nm" in cfg["env"]:
+        raise ValueError("Residual training requires the frozen Stage 6 protocol")
+    elif protocol:
         from rl import stage5
         checkpoint_extra = stage5.verify_training_config(arm, seed, total_steps_requested, cfg, protocol)
         base_runs = stage5.SMOKE_BASE if protocol == stage5.SMOKE_PROTOCOL else stage5.CHECKPOINT_BASE
@@ -522,6 +546,8 @@ def train(args):
         save_every = max(1, int(cfg["training"]["save_freq"]) // chunk)
         required_updates = set(cfg["training"].get("checkpoint_updates", []))
         callbacks = [PreClipActionLogger()]
+        if residual_pilot:
+            callbacks.append(stage6.ResidualActionRecorder(run_dir / "residual_actions.jsonl.gz"))
         t0 = time.perf_counter()
 
         for u in range(n_target_updates):
@@ -739,7 +765,9 @@ def main():
     ap.add_argument("--log-std-init", type=float, default=None)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--reset-distribution", choices=RESET_DISTRIBUTIONS)
-    ap.add_argument("--reset-protocol", choices=("stage5", "stage5-smoke"))
+    ap.add_argument("--residual-limit-nm", type=float)
+    ap.add_argument("--stage6-evidence", type=Path)
+    ap.add_argument("--reset-protocol", choices=("stage5", "stage5-smoke", "stage6", "stage6-smoke"))
     ap.add_argument("--require-valid-evidence", action="store_true")
     args = ap.parse_args()
     train(args)

@@ -140,6 +140,14 @@ def _resolve_replay_config(args, cfg_yaml: dict) -> dict:
         resolved["reward_cfg"] = dict(md.get("reward_cfg", {}))
         resolved["heldout_suite_fingerprint"] = md.get("heldout_suite_fingerprint", "")
         resolved["from_metadata"] = True
+        extra = md.get("extra", {})
+        if (extra.get("reset_protocol") in ("stage6", "stage6-smoke")
+                or set(extra).intersection({"action_mapping", "residual_limit_nm", "stage6_config_sha256"})):
+            from rl.stage6 import replay_limit
+            try:
+                resolved["residual_limit_nm"] = replay_limit(md, cfg_yaml)
+            except ValueError as error:
+                raise FaithfulReplayViolation(str(error)) from error
 
         # Counterfactual gate: reject reward-config overrides unless explicit.
         if not args.counterfactual:
@@ -184,6 +192,7 @@ def _build_env_from_resolved(resolved: dict) -> WheelLeggedBalanceEnv:
         perturbation_pitch_rad=np.radians(resolved["perturbation_pitch_deg"]),
         seed=resolved["eval_seed"],
         version=resolved["env_version"],
+        residual_limit_nm=resolved.get("residual_limit_nm"),
     )
     reward_cfg = RewardConfig(**{k: v for k, v in rc.items()
                                  if k in RewardConfig.__dataclass_fields__})
@@ -216,6 +225,8 @@ def evaluate(args):
     lqr = LQRPolicy(gains=BalanceGains())
     lqr_preprocessor = ObservationPreprocessor("none")
     def lqr_policy(obs):
+        if env.env_cfg.residual_limit_nm is not None:
+            return np.zeros(1, dtype=np.float32)
         return np.asarray(lqr.predict(lqr_preprocessor(obs)), dtype=np.float32)
 
     # PPO (if provided).

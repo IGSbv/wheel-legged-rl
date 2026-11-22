@@ -61,6 +61,7 @@ from rl.reset_distribution import (
     FACTORIAL_RESETS, ORIGINAL_RESET, RECOVERY_RESET, RESET_DISTRIBUTIONS,
     apply_rolling_state, factorial_generators, sample_factorial_reset, sample_recovery_reset,
 )
+from rl.policies import LQRPolicy
 from rl.rewards import (
     RewardConfig, TerminationConfig, compute_reward, check_termination,
     to_dict_components,
@@ -87,6 +88,7 @@ class EnvConfig:
     seed: Optional[int] = None
     version: str = "v2"                # default to the corrected environment
     reset_distribution: str = ORIGINAL_RESET
+    residual_limit_nm: Optional[float] = None
 
 
 class WheelLeggedBalanceEnv(gym.Env):
@@ -111,6 +113,12 @@ class WheelLeggedBalanceEnv(gym.Env):
 
         if self.env_cfg.reset_distribution not in RESET_DISTRIBUTIONS:
             raise ValueError(f"Unknown reset distribution {self.env_cfg.reset_distribution!r}")
+
+        limit = self.env_cfg.residual_limit_nm
+        if limit is not None and (self.env_cfg.version != "v2" or not 0 < limit <= WHEEL_TORQUE_MAX):
+            raise ValueError("Residual mode requires v2 and a finite positive limit up to 8 N·m")
+        self._residual_limit_nm = limit
+        self._residual_lqr = LQRPolicy(BalanceGains(), WHEEL_TORQUE_MAX) if limit is not None else None
 
         self.model = mujoco.MjModel.from_xml_path(MODEL_PATH)
         self.data = mujoco.MjData(self.model)
@@ -219,11 +227,30 @@ class WheelLeggedBalanceEnv(gym.Env):
         # Posture + policy wheel torque.
         ctrl, _state = self.posture.compute(self.data)
         wheel_tau = a_scalar * WHEEL_TORQUE_MAX
+        residual_control = None
+        if self._residual_lqr is not None:
+            if not np.isfinite(a_raw):
+                raise ValueError("Nonfinite residual action")
+            observed = self._get_obs()
+            baseline = float(self._residual_lqr.predict(observed)[0]) * WHEEL_TORQUE_MAX
+            correction = a_scalar * self._residual_limit_nm
+            wheel_tau = baseline + correction
+            residual_control = {
+                "lqr_nm": baseline, "residual_nm": correction, "unclipped_total_nm": wheel_tau,
+                "x_m": float(observed[2]), "vx_m_s": float(observed[3]),
+                "residual_x_sign": int(np.sign(correction * observed[2])),
+                "residual_vx_sign": int(np.sign(correction * observed[3])),
+            }
         ctrl = ctrl.copy()
         ctrl[self._aid["wheel_left_act"]] = wheel_tau
         ctrl[self._aid["wheel_right_act"]] = wheel_tau
         ctrl = np.clip(ctrl, self.model.actuator_ctrlrange[:, 0],
                        self.model.actuator_ctrlrange[:, 1])
+        if residual_control is not None:
+            command = float(ctrl[self._aid["wheel_left_act"]])
+            residual_control.update(command_nm=command, total_was_clipped=command != wheel_tau)
+            wheel_tau = command
+            a_scalar = command / WHEEL_TORQUE_MAX
         self.data.ctrl[:] = ctrl
 
         # Substep rollout with per-substep event accumulation.
@@ -339,6 +366,8 @@ class WheelLeggedBalanceEnv(gym.Env):
             "actuator_force_wheel_R": float(self.data.actuator_force[self._aid["wheel_right_act"]]),
         }
 
+        if residual_control is not None:
+            info["residual_control"] = residual_control
         return obs, float(total_reward), bool(term.terminated), bool(truncated), info
 
     # ------------------------------------------------------------------
