@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="365" viewBox="0 0 1040 365" role="img" aria-labelledby="title description">
+<title id="title">Supervised convergence</title>
+<desc id="description">Validation action RMSE across three random initializations</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#192738">
+<text x="22" y="30" font-size="20" font-weight="bold">Supervised convergence</text>
+<text x="22" y="51" font-size="13">Validation action RMSE across three random initializations</text>
+<text x="74" y="94" font-size="13" font-weight="bold">Held-out teacher-action RMSE (mN·m)</text>
+<path d="M74,305.0h901" stroke="#dce4ec"/>
+<text x="67" y="309.0" text-anchor="end" font-size="10">-1.09</text>
+<path d="M74,254.8h901" stroke="#dce4ec"/>
+<text x="67" y="258.8" text-anchor="end" font-size="10">5.53</text>
+<path d="M74,204.5h901" stroke="#dce4ec"/>
+<text x="67" y="208.5" text-anchor="end" font-size="10">12.1</text>
+<path d="M74,154.2h901" stroke="#dce4ec"/>
+<text x="67" y="158.2" text-anchor="end" font-size="10">18.7</text>
+<path d="M74,104.0h901" stroke="#dce4ec"/>
+<text x="67" y="108.0" text-anchor="end" font-size="10">25.4</text>
+<text x="111.5" y="321" text-anchor="middle" font-size="10">1</text>
+<text x="224.2" y="321" text-anchor="middle" font-size="10">4</text>
+<text x="374.3" y="321" text-anchor="middle" font-size="10">8</text>
+<text x="524.5" y="321" text-anchor="middle" font-size="10">12</text>
+<text x="674.7" y="321" text-anchor="middle" font-size="10">16</text>
+<text x="824.8" y="321" text-anchor="middle" font-size="10">20</text>
+<text x="975.0" y="321" text-anchor="middle" font-size="10">24</text>
+<polyline points="111.5,171.3 149.1,264.2 186.6,278.6 224.2,282.8 261.7,284.4 299.2,285.6 336.8,285.9 374.3,286.1 411.9,287.5 449.4,287.8 487.0,288.4 524.5,287.7 562.0,289.1 599.6,288.5 637.1,287.6 674.7,288.8 712.2,288.8 749.8,286.3 787.3,288.3 824.8,289.4 862.4,283.2 899.9,289.0 937.5,290.9 975.0,291.0" fill="none" stroke="#245890" stroke-width="2.4" opacity="1"/>
+<polyline points="111.5,117.9 149.1,253.4 186.6,270.7 224.2,275.2 261.7,279.6 299.2,280.9 336.8,282.3 374.3,283.3 411.9,285.7 449.4,287.0 487.0,284.7 524.5,288.0 562.0,288.4 599.6,287.7 637.1,287.9 674.7,284.7 712.2,288.6 749.8,289.6 787.3,289.7 824.8,284.8 862.4,289.9 899.9,290.3 937.5,289.3 975.0,288.6" fill="none" stroke="#a64627" stroke-width="2.4" opacity="1"/>
+<polyline points="111.5,138.5 149.1,271.9 186.6,279.4 224.2,281.7 261.7,281.2 299.2,284.5 336.8,285.8 374.3,286.5 411.9,287.2 449.4,287.8 487.0,286.4 524.5,287.5 562.0,287.7 599.6,287.9 637.1,286.3 674.7,289.2 712.2,289.4 749.8,290.3 787.3,288.0 824.8,289.7 862.4,289.4 899.9,288.2 937.5,290.2 975.0,291.1" fill="none" stroke="#74499b" stroke-width="2.4" opacity="1"/>
+<text x="520" y="347" text-anchor="middle" font-size="12">Epoch · blue seed 66 · rust seed 67 · purple seed 68</text>
+</g></svg>
