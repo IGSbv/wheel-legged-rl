@@ -42,15 +42,19 @@ def child_command(arm, seed):
             "--reset-distribution", ARMS[arm], "--require-valid-evidence"]
 
 
-def verify_completed(path, arm, seed, expected_source):
+def verify_completed(path, arm, seed, expected_source, *, cfg=None, required_extra=None,
+                     requested=REQUESTED, updates_expected=UPDATES, required_checkpoints=REQUIRED_CHECKPOINTS):
     manifest = read(path / "manifest.json")
-    cfg = frozen_training_config(arm)
+    if cfg is None:
+        cfg = frozen_training_config(arm)
     extra = manifest["extra"]
-    required_extra = {"reset_distribution": ARMS[arm], "stage4_config_sha256": stage4_config_hash(cfg)}
+    if required_extra is None:
+        required_extra = {"reset_distribution": ARMS[arm], "stage4_config_sha256": stage4_config_hash(cfg)}
+    actual = updates_expected * ROLLOUT_SIZE
     if ((manifest["arm"], manifest["seed"], manifest["status"]) != (arm, seed, "COMPLETED")
             or (manifest["requested_timesteps"], manifest["actual_timesteps"],
                 manifest["updates_completed"], manifest["rollouts_completed"]) !=
-               (REQUESTED, ACTUAL, UPDATES, UPDATES)
+               (requested, actual, updates_expected, updates_expected)
             or manifest["reward_cfg"] != cfg["reward"] or manifest["ppo_cfg"] != cfg["ppo"]
             or manifest["n_envs"] != cfg["training"]["n_envs"]
             or manifest["env_version"] != "v2" or manifest["obs_norm"] != "none"
@@ -68,12 +72,12 @@ def verify_completed(path, arm, seed, expected_source):
             or {s["checkpoint_path"] for s in scores} != set(manifest["checkpoint_paths"])):
         raise ValueError(f"Invalid selection report: {path}")
     checkpoints = {f"update{u}": path / f"checkpoints/post_update_{u:05d}.zip"
-                   for u in REQUIRED_CHECKPOINTS}
+                   for u in required_checkpoints}
     checkpoints.update(final=path / "model_final.zip", best=path / "best/model.zip")
     for label, checkpoint in checkpoints.items():
         md = enforce_pairing(checkpoint, cli_env_version="v2", cli_obs_norm="none")
         updates = md["completed_optimizer_updates"]
-        expected_updates = int(label.removeprefix("update")) if label.startswith("update") else UPDATES
+        expected_updates = int(label.removeprefix("update")) if label.startswith("update") else updates_expected
         if (not md.get("model_sha1") or md["training_seed"] != seed or md["reward_cfg"] != cfg["reward"]
                 or md["ppo_cfg"] != cfg["ppo"] or md["heldout_suite_fingerprint"] != SELECTION_SHA1
                 or md["collected_transitions"] != updates * ROLLOUT_SIZE
@@ -94,7 +98,7 @@ def verify_completed(path, arm, seed, expected_source):
     from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
     event_dir, = (path / "tensorboard").glob("PPO_*")
     event = EventAccumulator(str(event_dir)).Reload()
-    update_steps = list(range(ROLLOUT_SIZE, ACTUAL + 1, ROLLOUT_SIZE))
+    update_steps = list(range(ROLLOUT_SIZE, actual + 1, ROLLOUT_SIZE))
     for name in ("train/approx_kl", "train/value_loss", "train/clip_fraction",
                  "train/explained_variance", "env/physical_sat_frac", "rollout/ep_rew_mean"):
         points = event.Scalars(name)
@@ -155,15 +159,18 @@ def save_summary(path, summary):
     tmp.replace(path)
 
 
-def run(log_dir, preflight_result, completed):
-    summary = {"stage": 4, "preflight": preflight_result, "results": []}
+def run(log_dir, preflight_result, completed, *, stage=4, jobs=JOBS,
+        command=None, verify=None):
+    command = command or child_command
+    verify = verify or verify_completed
+    summary = {"stage": stage, "preflight": preflight_result, "results": []}
     summary_path = log_dir / "summary.json"
     expected_source = preflight_result["provenance"]["source_hash"]
     child_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     child_env.update(THREADS, PYTHONNOUSERSITE="1", MUJOCO_GL="disable")
-    for arm, seed in JOBS:
+    for arm, seed in jobs:
         if source_hash() != expected_source:
-            raise RuntimeError("Stage 4 source changed after preflight")
+            raise RuntimeError(f"Stage {stage} source changed after preflight")
         key = (arm, seed)
         row = {"arm": arm, "seed": seed}
         summary["results"].append(row)
@@ -174,7 +181,7 @@ def run(log_dir, preflight_result, completed):
         logfile = log_dir / f"{arm}_s{seed}.log"
         row.update(status="RUNNING", reused=False, log_path=str(logfile))
         save_summary(summary_path, summary)
-        cmd = child_command(arm, seed)
+        cmd = command(arm, seed)
         print("Launching", " ".join(cmd), flush=True)
         start = time.monotonic()
         try:
@@ -189,8 +196,8 @@ def run(log_dir, preflight_result, completed):
             if proc.returncode:
                 raise RuntimeError(f"Training exited {proc.returncode}: {logfile}")
             if source_hash() != expected_source:
-                raise RuntimeError("Stage 4 source changed during training")
-            verify_completed(Path(row["run_dir"]), arm, seed, expected_source)
+                raise RuntimeError(f"Stage {stage} source changed during training")
+            verify(Path(row["run_dir"]), arm, seed, expected_source)
         except Exception as error:
             row.update(status="FAILED", error=str(error))
             save_summary(summary_path, summary)

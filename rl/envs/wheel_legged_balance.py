@@ -58,8 +58,8 @@ from controllers.balance_controller import (
     TAU_HIP_FF, TAU_KNEE_FF,
 )
 from rl.reset_distribution import (
-    ORIGINAL_RESET, RECOVERY_RESET, RESET_DISTRIBUTIONS,
-    apply_rolling_state, sample_recovery_reset,
+    FACTORIAL_RESETS, ORIGINAL_RESET, RECOVERY_RESET, RESET_DISTRIBUTIONS,
+    apply_rolling_state, factorial_generators, sample_factorial_reset, sample_recovery_reset,
 )
 from rl.rewards import (
     RewardConfig, TerminationConfig, compute_reward, check_termination,
@@ -158,6 +158,8 @@ class WheelLeggedBalanceEnv(gym.Env):
         self._last_applied_action = 0.0   # the one actually applied on the previous step
         self._both_wheels_off_counter = 0
         self._rng = np.random.default_rng(self.env_cfg.seed)
+        self._factor_rngs = (factorial_generators(self.env_cfg.seed)
+                             if self.env_cfg.reset_distribution in FACTORIAL_RESETS else None)
 
     # ------------------------------------------------------------------
     # Gym API
@@ -166,6 +168,8 @@ class WheelLeggedBalanceEnv(gym.Env):
         if seed is not None:
             self._rng = np.random.default_rng(seed)
             super().reset(seed=seed)
+            if self._factor_rngs is not None:
+                self._factor_rngs = factorial_generators(seed)
         mujoco.mj_resetDataKeyframe(self.model, self.data, self._keyframe_id)
 
         pitch_init = float(self._rng.uniform(
@@ -177,11 +181,17 @@ class WheelLeggedBalanceEnv(gym.Env):
         self._apply_pitch_perturbation(pitch_init)
 
         rolling_start = None
-        if self.env_cfg.reset_distribution == RECOVERY_RESET and not (
-            options and options.get("init_pitch_rad") is not None
-        ):
-            rolling_start = sample_recovery_reset(self._rng)
-            apply_rolling_state(self.model, self.data, *rolling_start)
+        factorial_start = None
+        if not (options and options.get("init_pitch_rad") is not None):
+            if self.env_cfg.reset_distribution == RECOVERY_RESET:
+                rolling_start = sample_recovery_reset(self._rng)
+                apply_rolling_state(self.model, self.data, *rolling_start)
+            elif self._factor_rngs is not None:
+                factorial_start = sample_factorial_reset(self.env_cfg.reset_distribution, self._factor_rngs)
+                offset, speed = factorial_start
+                if offset or speed:
+                    x_m = self.data.joint("root").qpos[0] + offset
+                    apply_rolling_state(self.model, self.data, x_m, speed, 0.0)
         mujoco.mj_forward(self.model, self.data)
         self._step_idx = 0
         self._prev_action = 0.0
@@ -194,6 +204,9 @@ class WheelLeggedBalanceEnv(gym.Env):
         if rolling_start is not None:
             x_m, axle_speed, pitch_rate = rolling_start
             info.update(init_x_m=x_m, init_axle_speed_m_s=axle_speed, init_pitch_rate_rad_s=pitch_rate)
+        if factorial_start is not None:
+            offset, speed = factorial_start
+            info.update(init_position_offset_m=offset, init_axle_speed_m_s=speed)
         return obs, info
 
     def step(self, action):

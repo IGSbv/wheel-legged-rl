@@ -84,3 +84,26 @@ def validate_training_support(env):
     minima, maxima, distances = zip(*checked)
     return {"states_checked": len(checked), "min_load_N": min(minima),
             "max_load_N": max(maxima), "min_contact_distance_m": min(distances)}
+
+
+# The position factor translates the historical pitched pose. Staying within
+# ±60 mm keeps even the largest pitched training offsets inside the X cap.
+POSITION_OFFSETS_M = tuple(index * 0.02 for index in range(-3, 4))
+FACTORIAL_RESETS = {
+    "position_only_v1": (True, False),
+    "velocity_only_v1": (False, True),
+    "factorized_position_velocity_v1": (True, True),
+}
+RESET_DISTRIBUTIONS += tuple(FACTORIAL_RESETS)
+
+
+def factorial_generators(seed):
+    return tuple(np.random.default_rng(child) for child in np.random.SeedSequence(seed).spawn(2))
+
+
+def sample_factorial_reset(profile, generators):
+    position_enabled, speed_enabled = FACTORIAL_RESETS[profile]
+    position_rng, speed_rng = generators
+    offset = float(position_rng.choice(POSITION_OFFSETS_M)) if position_enabled else 0.0
+    speed = float(speed_rng.choice(AXLE_SPEEDS_M_S)) if speed_enabled else 0.0
+    return offset, speed

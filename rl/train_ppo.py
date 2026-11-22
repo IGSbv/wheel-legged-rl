@@ -227,7 +227,7 @@ def _make_term_cfg(cfg: dict) -> TerminationConfig:
 
 
 def _build_training_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str,
-                        episode_log_dir: Path | None = None):
+                        episode_log_dir: Path | None = None, reset_log_dir: Path | None = None):
     env_cfg = _make_env_cfg(cfg, seed)
     reward_cfg = _make_reward_cfg(cfg)
     term_cfg = _make_term_cfg(cfg)
@@ -236,6 +236,9 @@ def _build_training_env(cfg: dict, seed: int, n_envs: int, obs_norm_mode: str,
         def _init():
             e = WheelLeggedBalanceEnv(env_cfg=env_cfg, reward_cfg=reward_cfg, term_cfg=term_cfg)
             e.reset(seed=seed + 1000 * i)
+            if reset_log_dir is not None:
+                from rl.stage5 import InitialStateRecorder
+                e = InitialStateRecorder(e, reset_log_dir / f"env_{i}.jsonl")
             if obs_norm_mode == "fixed_engineering":
                 e = FixedEngineeringObsWrapper(e)
             filename = str(episode_log_dir / f"env_{i}") if episode_log_dir else None
@@ -437,7 +440,12 @@ def train(args):
 
     checkpoint_extra = None
     from rl.stage4 import ARMS, stage4_config_hash, verify_training_config
-    if arm in ARMS or "reset_distribution" in cfg["env"]:
+    protocol = getattr(args, "reset_protocol", None)
+    if protocol:
+        from rl import stage5
+        checkpoint_extra = stage5.verify_training_config(arm, seed, total_steps_requested, cfg, protocol)
+        base_runs = stage5.SMOKE_BASE if protocol == stage5.SMOKE_PROTOCOL else stage5.CHECKPOINT_BASE
+    elif arm in ARMS or "reset_distribution" in cfg["env"]:
         verify_training_config(arm, seed, total_steps_requested, cfg)
         checkpoint_extra = {
             "reset_distribution": ARMS[arm],
@@ -478,7 +486,11 @@ def train(args):
     try:
         episode_log_dir = run_dir / "episodes"
         episode_log_dir.mkdir()
-        vec = _build_training_env(cfg, seed, n_envs, obs_norm_mode, episode_log_dir)
+        reset_log_dir = None
+        if protocol:
+            reset_log_dir = run_dir / "initial_states"
+            reset_log_dir.mkdir()
+        vec = _build_training_env(cfg, seed, n_envs, obs_norm_mode, episode_log_dir, reset_log_dir)
 
         model = PPO(
             policy=cfg["ppo"]["policy"], env=vec,
@@ -727,6 +739,7 @@ def main():
     ap.add_argument("--log-std-init", type=float, default=None)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--reset-distribution", choices=RESET_DISTRIBUTIONS)
+    ap.add_argument("--reset-protocol", choices=("stage5", "stage5-smoke"))
     ap.add_argument("--require-valid-evidence", action="store_true")
     args = ap.parse_args()
     train(args)
