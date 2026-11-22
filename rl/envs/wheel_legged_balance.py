@@ -57,6 +57,10 @@ from controllers.balance_controller import (
     BalanceController, BalanceGains, Q_HIP_NOM, Q_KNEE_NOM,
     TAU_HIP_FF, TAU_KNEE_FF,
 )
+from rl.reset_distribution import (
+    ORIGINAL_RESET, RECOVERY_RESET, RESET_DISTRIBUTIONS,
+    apply_rolling_state, sample_recovery_reset,
+)
 from rl.rewards import (
     RewardConfig, TerminationConfig, compute_reward, check_termination,
     to_dict_components,
@@ -82,6 +86,7 @@ class EnvConfig:
     perturbation_pitch_rad: float = np.radians(3.0)
     seed: Optional[int] = None
     version: str = "v2"                # default to the corrected environment
+    reset_distribution: str = ORIGINAL_RESET
 
 
 class WheelLeggedBalanceEnv(gym.Env):
@@ -103,6 +108,9 @@ class WheelLeggedBalanceEnv(gym.Env):
 
         if self.env_cfg.version not in ENV_VERSIONS:
             raise ValueError(f"version must be one of {ENV_VERSIONS}, got {self.env_cfg.version!r}")
+
+        if self.env_cfg.reset_distribution not in RESET_DISTRIBUTIONS:
+            raise ValueError(f"Unknown reset distribution {self.env_cfg.reset_distribution!r}")
 
         self.model = mujoco.MjModel.from_xml_path(MODEL_PATH)
         self.data = mujoco.MjData(self.model)
@@ -168,6 +176,12 @@ class WheelLeggedBalanceEnv(gym.Env):
             pitch_init = float(options["init_pitch_rad"])
         self._apply_pitch_perturbation(pitch_init)
 
+        rolling_start = None
+        if self.env_cfg.reset_distribution == RECOVERY_RESET and not (
+            options and options.get("init_pitch_rad") is not None
+        ):
+            rolling_start = sample_recovery_reset(self._rng)
+            apply_rolling_state(self.model, self.data, *rolling_start)
         mujoco.mj_forward(self.model, self.data)
         self._step_idx = 0
         self._prev_action = 0.0
@@ -177,6 +191,9 @@ class WheelLeggedBalanceEnv(gym.Env):
 
         obs = self._get_obs()        # obs[9] = 0 in both v1 and v2 (no prior action)
         info = {"init_pitch_rad": pitch_init, "env_version": self.env_cfg.version}
+        if rolling_start is not None:
+            x_m, axle_speed, pitch_rate = rolling_start
+            info.update(init_x_m=x_m, init_axle_speed_m_s=axle_speed, init_pitch_rate_rad_s=pitch_rate)
         return obs, info
 
     def step(self, action):

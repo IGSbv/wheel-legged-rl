@@ -72,6 +72,7 @@ from rl.normalization import apply_fixed_engineering
 from rl.heldout_suite import heldout_v2_states, HELDOUT_SUITE_V2_FINGERPRINT
 from rl.heldout_rollout import run_heldout_episode
 from rl.success_criteria import evaluate_episode
+from rl.reset_distribution import ORIGINAL_RESET, RESET_DISTRIBUTIONS
 from rl.checkpoint_selection import (
     CheckpointScore, rank_checkpoints, select_best_checkpoint, write_selection_report,
 )
@@ -206,6 +207,7 @@ def _make_env_cfg(cfg: dict, seed: int) -> EnvConfig:
         perturbation_pitch_rad=np.radians(float(cfg["env"]["perturbation_pitch_deg"])),
         seed=seed,
         version=cfg["env"].get("version", "v2"),
+        reset_distribution=cfg["env"].get("reset_distribution", ORIGINAL_RESET),
     )
 
 
@@ -249,6 +251,7 @@ def _build_eval_env(cfg: dict) -> WheelLeggedBalanceEnv:
     """A FRESH mujoco env for held-out rollouts. Not wrapped in VecNormalize;
     the evaluator applies normalisation on raw obs before predict()."""
     env_cfg = _make_env_cfg(cfg, seed=cfg["eval"]["seed_eval"])
+    env_cfg.reset_distribution = ORIGINAL_RESET
     reward_cfg = _make_reward_cfg(cfg)
     term_cfg = _make_term_cfg(cfg)
     return WheelLeggedBalanceEnv(env_cfg=env_cfg, reward_cfg=reward_cfg, term_cfg=term_cfg)
@@ -394,6 +397,8 @@ def _score_checkpoint(cfg: dict,
 def _resolve_effective_config(cli_args, base_cfg: dict) -> dict:
     """Apply CLI overrides, lock the one-factor fields, return resolved dict."""
     cfg = copy.deepcopy(base_cfg)
+    if getattr(cli_args, "reset_distribution", None):
+        cfg["env"]["reset_distribution"] = cli_args.reset_distribution
     if cli_args.env_version: cfg["env"]["version"] = cli_args.env_version
     if cli_args.obs_norm: cfg["env"]["obs_norm"] = cli_args.obs_norm
     if cli_args.position_loss: cfg["reward"]["position_loss"] = cli_args.position_loss
@@ -416,8 +421,6 @@ def train(args):
 
     base_runs = REPO / "runs"
     arm = args.arm or ("smoke" if args.smoke else "pilot")
-    run_dir = allocate_run_dir(base_runs, arm, seed)
-    print(f"[train_ppo] run_dir = {run_dir}")
 
     # Explicit --total-timesteps wins. Otherwise fall back to the YAML
     # smoke/pilot budget.
@@ -432,6 +435,17 @@ def train(args):
             "no training budget: supply --total-timesteps N, or --smoke, or --pilot"
         )
 
+    checkpoint_extra = None
+    from rl.stage4 import ARMS, stage4_config_hash, verify_training_config
+    if arm in ARMS or "reset_distribution" in cfg["env"]:
+        verify_training_config(arm, seed, total_steps_requested, cfg)
+        checkpoint_extra = {
+            "reset_distribution": ARMS[arm],
+            "stage4_config_sha256": stage4_config_hash(cfg),
+        }
+
+    run_dir = allocate_run_dir(base_runs, arm, seed)
+    print(f"[train_ppo] run_dir = {run_dir}")
     manifest = build_manifest(
         run_dir, arm=arm, seed=seed,
         requested_timesteps=total_steps_requested,
@@ -444,6 +458,8 @@ def train(args):
     manifest.extra["effective_config_hash"] = effective_config_hash(
         cfg["reward"], cfg["ppo"], cfg["env"]["version"], obs_norm_mode, log_std_init_val,
     )
+    if checkpoint_extra is not None:
+        manifest.extra.update(checkpoint_extra)
     manifest.extra["heldout_suite_fingerprint"] = HELDOUT_SUITE_V2_FINGERPRINT
     manifest.extra["provenance"] = full_provenance()
     manifest.save()
@@ -525,6 +541,7 @@ def train(args):
                     env_source_rev=manifest.git_sha,
                     vec_normalize_path=vn_path,
                     heldout_suite_fingerprint=HELDOUT_SUITE_V2_FINGERPRINT,
+                    extra=checkpoint_extra,
                 )
                 manifest.checkpoint_paths.append(str(ckpt_path))
                 if vn_path is not None:
@@ -553,6 +570,7 @@ def train(args):
             env_source_rev=manifest.git_sha,
             vec_normalize_path=final_vn,
             heldout_suite_fingerprint=HELDOUT_SUITE_V2_FINGERPRINT,
+            extra=checkpoint_extra,
         )
         manifest.checkpoint_paths.append(str(final_path))
 
@@ -573,7 +591,7 @@ def train(args):
         write_selection_report(run_dir / "selection_report.json",
                                scores, best, rationale)
 
-        if getattr(args, "require_valid_evidence", False) and any(
+        if (checkpoint_extra is not None or getattr(args, "require_valid_evidence", False)) and any(
             score.rejection_reason is not None for score in scores
         ):
             raise RuntimeError(f"Invalid candidate evidence in {run_dir / 'selection_report.json'}")
@@ -643,7 +661,7 @@ def train(args):
                 env_source_rev=src_md.get("env_source_rev"),
                 vec_normalize_path=local_vn_path,       # LOCAL path, not source
                 heldout_suite_fingerprint=src_md.get("heldout_suite_fingerprint", ""),
-                extra={"copied_from": str(best_src),
+                extra={**(checkpoint_extra or {}), "copied_from": str(best_src),
                        "selected_rationale": rationale,
                        "portable_best": True},
             )
@@ -708,6 +726,7 @@ def main():
                     choices=["legacy", "bounded", "scaled"])
     ap.add_argument("--log-std-init", type=float, default=None)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--reset-distribution", choices=RESET_DISTRIBUTIONS)
     ap.add_argument("--require-valid-evidence", action="store_true")
     args = ap.parse_args()
     train(args)
