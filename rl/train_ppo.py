@@ -209,6 +209,7 @@ def _make_env_cfg(cfg: dict, seed: int) -> EnvConfig:
         version=cfg["env"].get("version", "v2"),
         reset_distribution=cfg["env"].get("reset_distribution", ORIGINAL_RESET),
         residual_limit_nm=cfg["env"].get("residual_limit_nm"),
+        opposition_mode=cfg["reward"].get("opposition_mode", "original"),
     )
 
 
@@ -405,6 +406,8 @@ def _resolve_effective_config(cli_args, base_cfg: dict) -> dict:
         cfg["env"]["reset_distribution"] = cli_args.reset_distribution
     if getattr(cli_args, "residual_limit_nm", None) is not None:
         cfg["env"]["residual_limit_nm"] = cli_args.residual_limit_nm
+    if getattr(cli_args, "opposition_mode", None):
+        cfg["reward"]["opposition_mode"] = cli_args.opposition_mode
     if cli_args.env_version: cfg["env"]["version"] = cli_args.env_version
     if cli_args.obs_norm: cfg["env"]["obs_norm"] = cli_args.obs_norm
     if cli_args.position_loss: cfg["reward"]["position_loss"] = cli_args.position_loss
@@ -445,7 +448,15 @@ def train(args):
     from rl.stage4 import ARMS, stage4_config_hash, verify_training_config
     protocol = getattr(args, "reset_protocol", None)
     residual_pilot = protocol in ("stage6", "stage6-smoke")
-    if residual_pilot:
+    opposition_pilot = protocol in ("stage7", "stage7-smoke")
+    if opposition_pilot:
+        from rl import stage7
+        checkpoint_extra, base_runs = stage7.authorize_training(
+            arm, seed, total_steps_requested, cfg, protocol, getattr(args, "stage7_evidence", None)
+        )
+    elif "opposition_mode" in cfg["reward"]:
+        raise ValueError("Opposition training requires the frozen Stage 7 protocol")
+    elif residual_pilot:
         from rl import stage6
         checkpoint_extra = stage6.verify_training_config(arm, seed, total_steps_requested, cfg, protocol)
         from rl.provenance import source_hash
@@ -546,7 +557,10 @@ def train(args):
         save_every = max(1, int(cfg["training"]["save_freq"]) // chunk)
         required_updates = set(cfg["training"].get("checkpoint_updates", []))
         callbacks = [PreClipActionLogger()]
-        if residual_pilot:
+        if opposition_pilot:
+            callbacks.append(stage7.RewardRecorder(run_dir / "residual_actions.jsonl.gz",
+                                                    cfg["reward"]["opposition_mode"]))
+        elif residual_pilot:
             callbacks.append(stage6.ResidualActionRecorder(run_dir / "residual_actions.jsonl.gz"))
         t0 = time.perf_counter()
 
@@ -767,7 +781,9 @@ def main():
     ap.add_argument("--reset-distribution", choices=RESET_DISTRIBUTIONS)
     ap.add_argument("--residual-limit-nm", type=float)
     ap.add_argument("--stage6-evidence", type=Path)
-    ap.add_argument("--reset-protocol", choices=("stage5", "stage5-smoke", "stage6", "stage6-smoke"))
+    ap.add_argument("--stage7-evidence", type=Path)
+    ap.add_argument("--opposition-mode", choices=("original", "settled_opposition_v1"))
+    ap.add_argument("--reset-protocol", choices=("stage5", "stage5-smoke", "stage6", "stage6-smoke", "stage7", "stage7-smoke"))
     ap.add_argument("--require-valid-evidence", action="store_true")
     args = ap.parse_args()
     train(args)

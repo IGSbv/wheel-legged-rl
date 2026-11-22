@@ -62,6 +62,7 @@ from rl.reset_distribution import (
     apply_rolling_state, factorial_generators, sample_factorial_reset, sample_recovery_reset,
 )
 from rl.policies import LQRPolicy
+from rl.opposition import MODES, ORIGINAL, REGULARIZED, opposition
 from rl.rewards import (
     RewardConfig, TerminationConfig, compute_reward, check_termination,
     to_dict_components,
@@ -89,6 +90,7 @@ class EnvConfig:
     version: str = "v2"                # default to the corrected environment
     reset_distribution: str = ORIGINAL_RESET
     residual_limit_nm: Optional[float] = None
+    opposition_mode: str = ORIGINAL
 
 
 class WheelLeggedBalanceEnv(gym.Env):
@@ -117,6 +119,9 @@ class WheelLeggedBalanceEnv(gym.Env):
         limit = self.env_cfg.residual_limit_nm
         if limit is not None and (self.env_cfg.version != "v2" or not 0 < limit <= WHEEL_TORQUE_MAX):
             raise ValueError("Residual mode requires v2 and a finite positive limit up to 8 N·m")
+        self._opposition_mode = self.env_cfg.opposition_mode
+        if self._opposition_mode not in MODES or (self._opposition_mode == REGULARIZED and limit != 2.):
+            raise ValueError("Invalid opposition mode or residual authority")
         self._residual_limit_nm = limit
         self._residual_lqr = LQRPolicy(BalanceGains(), WHEEL_TORQUE_MAX) if limit is not None else None
 
@@ -228,6 +233,7 @@ class WheelLeggedBalanceEnv(gym.Env):
         ctrl, _state = self.posture.compute(self.data)
         wheel_tau = a_scalar * WHEEL_TORQUE_MAX
         residual_control = None
+        penalty = 0.
         if self._residual_lqr is not None:
             if not np.isfinite(a_raw):
                 raise ValueError("Nonfinite residual action")
@@ -235,6 +241,9 @@ class WheelLeggedBalanceEnv(gym.Env):
             baseline = float(self._residual_lqr.predict(observed)[0]) * WHEEL_TORQUE_MAX
             correction = a_scalar * self._residual_limit_nm
             wheel_tau = baseline + correction
+            if self._opposition_mode == REGULARIZED:
+                _, penalty = opposition(float(observed[2]), float(observed[3]), float(observed[0]),
+                                        float(observed[1]), baseline, correction)
             residual_control = {
                 "lqr_nm": baseline, "residual_nm": correction, "unclipped_total_nm": wheel_tau,
                 "x_m": float(observed[2]), "vx_m_s": float(observed[3]),
@@ -325,6 +334,9 @@ class WheelLeggedBalanceEnv(gym.Env):
             terminal_penalty = self._compute_terminal_penalty()
             total_reward += terminal_penalty
 
+        if penalty:
+            total_reward -= penalty
+
         # Update stored-action bookkeeping BEFORE emitting the observation.
         # - self._last_applied_action tracks "the action that the current step
         #   used for its osc term" (the prev_action argument to compute_reward).
@@ -366,6 +378,8 @@ class WheelLeggedBalanceEnv(gym.Env):
             "actuator_force_wheel_R": float(self.data.actuator_force[self._aid["wheel_right_act"]]),
         }
 
+        if penalty:
+            info["reward_components"].update(opposition=-penalty, total=comps.total-penalty)
         if residual_control is not None:
             info["residual_control"] = residual_control
         return obs, float(total_reward), bool(term.terminated), bool(truncated), info

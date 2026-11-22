@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="790" height="375" viewBox="0 0 790 375" role="img" aria-labelledby="title description">
+<title id="title">Physical checkpoint selection</title>
+<desc id="description">15 historical states · blue original · rust regularized · thin seed traces, bold means</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#192738">
+<text x="22" y="30" font-size="20" font-weight="bold">Physical checkpoint selection</text>
+<text x="22" y="51" font-size="13">15 historical states · blue original · rust regularized · thin seed traces, bold means</text>
+<text x="78" y="84" font-size="13" font-weight="bold">Strict passes</text>
+<path d="M78,312.0h650" stroke="#dce4ec"/>
+<text x="71" y="316.0" text-anchor="end" font-size="10">-1.2</text>
+<path d="M78,257.5h650" stroke="#dce4ec"/>
+<text x="71" y="261.5" text-anchor="end" font-size="10">3.15</text>
+<path d="M78,203.0h650" stroke="#dce4ec"/>
+<text x="71" y="207.0" text-anchor="end" font-size="10">7.5</text>
+<path d="M78,148.5h650" stroke="#dce4ec"/>
+<text x="71" y="152.5" text-anchor="end" font-size="10">11.8</text>
+<path d="M78,94.0h650" stroke="#dce4ec"/>
+<text x="71" y="98.0" text-anchor="end" font-size="10">16.2</text>
+<path d="M78,297.0h650" stroke="#627286" stroke-dasharray="4 4"/>
+<path d="M78,109.0h650" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="178.0" y="328" text-anchor="middle" font-size="10">2</text>
+<text x="278.0" y="328" text-anchor="middle" font-size="10">4</text>
+<text x="378.0" y="328" text-anchor="middle" font-size="10">6</text>
+<text x="478.0" y="328" text-anchor="middle" font-size="10">8</text>
+<text x="578.0" y="328" text-anchor="middle" font-size="10">10</text>
+<text x="678.0" y="328" text-anchor="middle" font-size="10">12</text>
+<text x="728.0" y="328" text-anchor="middle" font-size="10">13</text>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,109.0 678.0,109.0 728.0,109.0" fill="none" stroke="#245890" stroke-width="1.25" opacity="0.36"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,184.2 678.0,184.2 728.0,146.6" fill="none" stroke="#245890" stroke-width="1.25" opacity="0.36"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,109.0 678.0,109.0 728.0,109.0" fill="none" stroke="#245890" stroke-width="1.25" opacity="0.36"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,134.1 678.0,134.1 728.0,121.6" fill="none" stroke="#245890" stroke-width="2.4" opacity="1"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,109.0 678.0,109.0 728.0,109.0" fill="none" stroke="#a84229" stroke-width="1.25" opacity="0.36"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,184.2 678.0,184.2 728.0,146.6" fill="none" stroke="#a84229" stroke-width="1.25" opacity="0.36"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,109.0 678.0,109.0 728.0,109.0" fill="none" stroke="#a84229" stroke-width="1.25" opacity="0.36"/>
+<polyline points="178.0,109.0 278.0,109.0 378.0,109.0 478.0,109.0 578.0,134.1 678.0,134.1 728.0,121.6" fill="none" stroke="#a84229" stroke-width="2.4" opacity="1"/>
+<text x="400" y="359" text-anchor="middle" font-size="12">PPO updates completed</text>
+</g></svg>

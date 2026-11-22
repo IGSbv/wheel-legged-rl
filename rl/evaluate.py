@@ -141,7 +141,15 @@ def _resolve_replay_config(args, cfg_yaml: dict) -> dict:
         resolved["heldout_suite_fingerprint"] = md.get("heldout_suite_fingerprint", "")
         resolved["from_metadata"] = True
         extra = md.get("extra", {})
-        if (extra.get("reset_protocol") in ("stage6", "stage6-smoke")
+        if (extra.get("reset_protocol") in ("stage7", "stage7-smoke")
+                or "opposition_mode" in resolved["reward_cfg"]
+                or set(extra).intersection({"stage7_config_sha256", "opposition_spec_sha256", "opposition_mode"})):
+            from rl.stage7 import replay_settings
+            try:
+                resolved.update(replay_settings(md, cfg_yaml))
+            except ValueError as error:
+                raise FaithfulReplayViolation(str(error)) from error
+        elif (extra.get("reset_protocol") in ("stage6", "stage6-smoke")
                 or set(extra).intersection({"action_mapping", "residual_limit_nm", "stage6_config_sha256"})):
             from rl.stage6 import replay_limit
             try:
@@ -193,6 +201,7 @@ def _build_env_from_resolved(resolved: dict) -> WheelLeggedBalanceEnv:
         seed=resolved["eval_seed"],
         version=resolved["env_version"],
         residual_limit_nm=resolved.get("residual_limit_nm"),
+        opposition_mode=resolved.get("opposition_mode", "original"),
     )
     reward_cfg = RewardConfig(**{k: v for k, v in rc.items()
                                  if k in RewardConfig.__dataclass_fields__})
