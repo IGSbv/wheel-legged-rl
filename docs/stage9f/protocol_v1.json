@@ -1,0 +1,2983 @@
+{
+  "payload": {
+    "development": [
+      {
+        "profile": {
+          "name": "stage9f_development_hold_positive_01",
+          "steps": 1663,
+          "commands": [
+            [
+              220,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.065,
+            "pitch_deg": -1.17,
+            "axle_speed_m_s": 0.067,
+            "pitch_rate_rad_s": 0.022
+          },
+          "initial_reference_x_m": 0.0068,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 967000,
+        "initial": {
+          "qpos": [
+            0.065,
+            0.0,
+            0.5076166080973269,
+            0.9999478766045711,
+            0.0,
+            -0.010209998727201214,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.076192819940868,
+            0.0,
+            0.0005083643229783623,
+            0.0,
+            0.022,
+            0.0,
+            0.0,
+            0.0,
+            0.7224444444444443,
+            0.0,
+            0.0,
+            0.7224444444444443
+          ],
+          "wheel_load_n": [
+            39.894585143260485,
+            39.89368910405492
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_threshold_positive_01",
+          "steps": 1663,
+          "commands": [
+            [
+              221,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.0415,
+            "pitch_deg": -0.57,
+            "axle_speed_m_s": -0.016,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": 0.0068,
+          "cruise": null,
+          "stratum": "threshold",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": false
+        },
+        "seed": 967001,
+        "initial": {
+          "qpos": [
+            0.0415,
+            0.0,
+            0.5078499455295105,
+            0.9999876287505469,
+            0.0,
+            -0.0049741678558585445,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.02394341582313865,
+            0.0,
+            -0.00035587969276337165,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.15877777777777785,
+            0.0,
+            0.0,
+            -0.15877777777777785
+          ],
+          "wheel_load_n": [
+            39.406498519249666,
+            39.40496673477375
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_departure_positive_01",
+          "steps": 2106,
+          "commands": [
+            [
+              105,
+              "speed",
+              0.0
+            ],
+            [
+              972,
+              "speed",
+              0.086
+            ],
+            [
+              1297,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.0584,
+            "pitch_deg": -1.24,
+            "axle_speed_m_s": 0.062,
+            "pitch_rate_rad_s": 0.03
+          },
+          "initial_reference_x_m": 0.0068,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 967002,
+        "initial": {
+          "qpos": [
+            0.0584,
+            0.0,
+            0.5075857588305012,
+            0.9999414531032158,
+            0.0,
+            -0.010820830182076658,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.07453480726743472,
+            0.0,
+            0.0007085387578247267,
+            0.0,
+            0.03,
+            0.0,
+            0.0,
+            0.0,
+            0.6588888888888887,
+            0.0,
+            0.0,
+            0.6588888888888887
+          ],
+          "wheel_load_n": [
+            39.96969997463853,
+            39.96879635841523
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_braking_positive_01",
+          "steps": 1733,
+          "commands": [
+            [
+              25,
+              "speed",
+              0.096
+            ],
+            [
+              529,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.017,
+            "pitch_deg": 0.92,
+            "axle_speed_m_s": 0.018,
+            "pitch_rate_rad_s": -0.016
+          },
+          "initial_reference_x_m": 0.0068,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": false
+        },
+        "seed": 967003,
+        "initial": {
+          "qpos": [
+            0.017,
+            0.0,
+            0.5081884867303451,
+            0.9999677716500991,
+            0.0,
+            0.008028428310396471,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.011305276853793381,
+            0.0,
+            -0.0001256512778720278,
+            0.0,
+            -0.016,
+            0.0,
+            0.0,
+            0.0,
+            0.21600000000000003,
+            0.0,
+            0.0,
+            0.21600000000000003
+          ],
+          "wheel_load_n": [
+            39.62622432377965,
+            39.62472168571729
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_disturbance_positive_01",
+          "steps": 2231,
+          "commands": [
+            [
+              32,
+              "speed",
+              0.095
+            ],
+            [
+              645,
+              "speed",
+              -0.089
+            ],
+            [
+              1216,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.020399999999999998,
+            "pitch_deg": 1.94,
+            "axle_speed_m_s": 0.027,
+            "pitch_rate_rad_s": 0.026
+          },
+          "initial_reference_x_m": 0.0068,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 967004,
+        "initial": {
+          "qpos": [
+            0.020399999999999998,
+            0.0,
+            0.5082220919547182,
+            0.9998566961576574,
+            0.0,
+            0.01692888503989769,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.037880836014836244,
+            0.0,
+            1.0490678206503408e-05,
+            0.0,
+            0.026,
+            0.0,
+            0.0,
+            0.0,
+            0.2740000000000001,
+            0.0,
+            0.0,
+            0.2740000000000001
+          ],
+          "wheel_load_n": [
+            40.662285813511104,
+            40.66152169488272
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_hold_negative_01",
+          "steps": 1663,
+          "commands": [
+            [
+              222,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.065,
+            "pitch_deg": 1.17,
+            "axle_speed_m_s": -0.067,
+            "pitch_rate_rad_s": -0.022
+          },
+          "initial_reference_x_m": -0.0068,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 967005,
+        "initial": {
+          "qpos": [
+            -0.065,
+            0.0,
+            0.5082116239752826,
+            0.9999478766045711,
+            0.0,
+            0.010209998727201214,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.07620591054990031,
+            0.0,
+            -0.00013260353438718708,
+            0.0,
+            -0.022,
+            0.0,
+            0.0,
+            0.0,
+            -0.7224444444444448,
+            0.0,
+            0.0,
+            -0.7224444444444448
+          ],
+          "wheel_load_n": [
+            39.92789694973531,
+            39.92637270638352
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_threshold_negative_01",
+          "steps": 1663,
+          "commands": [
+            [
+              223,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.0415,
+            "pitch_deg": 0.57,
+            "axle_speed_m_s": 0.016,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": -0.0068,
+          "cruise": null,
+          "stratum": "threshold",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": false
+        },
+        "seed": 967006,
+        "initial": {
+          "qpos": [
+            -0.0415,
+            0.0,
+            0.5081398404250778,
+            0.9999876287505469,
+            0.0,
+            0.0049741678558585445,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.023948923935435202,
+            0.0,
+            0.00019777149358829322,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.1587777777777777,
+            0.0,
+            0.0,
+            0.1587777777777777
+          ],
+          "wheel_load_n": [
+            39.38154182344856,
+            39.380050263457335
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_departure_negative_01",
+          "steps": 2106,
+          "commands": [
+            [
+              105,
+              "speed",
+              0.0
+            ],
+            [
+              972,
+              "speed",
+              -0.086
+            ],
+            [
+              1297,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.0584,
+            "pitch_deg": 1.24,
+            "axle_speed_m_s": -0.062,
+            "pitch_rate_rad_s": -0.03
+          },
+          "initial_reference_x_m": -0.0068,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 967007,
+        "initial": {
+          "qpos": [
+            -0.0584,
+            0.0,
+            0.508216368547773,
+            0.9999414531032158,
+            0.0,
+            0.010820830182076658,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.07455372593429864,
+            0.0,
+            -0.00016548585919046302,
+            0.0,
+            -0.03,
+            0.0,
+            0.0,
+            0.0,
+            -0.6588888888888887,
+            0.0,
+            0.0,
+            -0.6588888888888887
+          ],
+          "wheel_load_n": [
+            40.00813826314672,
+            40.00660880868064
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_braking_negative_01",
+          "steps": 1733,
+          "commands": [
+            [
+              25,
+              "speed",
+              -0.096
+            ],
+            [
+              529,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.017,
+            "pitch_deg": -0.92,
+            "axle_speed_m_s": -0.018,
+            "pitch_rate_rad_s": 0.016
+          },
+          "initial_reference_x_m": -0.0068,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": false
+        },
+        "seed": 967008,
+        "initial": {
+          "qpos": [
+            -0.017,
+            0.0,
+            0.5077205985854214,
+            0.9999677716500991,
+            0.0,
+            -0.008028428310396471,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.011312763212641287,
+            0.0,
+            0.00034054426699302575,
+            0.0,
+            0.016,
+            0.0,
+            0.0,
+            0.0,
+            -0.21600000000000005,
+            0.0,
+            0.0,
+            -0.21600000000000005
+          ],
+          "wheel_load_n": [
+            39.65961609734557,
+            39.658048441999
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_development_disturbance_negative_01",
+          "steps": 2231,
+          "commands": [
+            [
+              32,
+              "speed",
+              -0.095
+            ],
+            [
+              645,
+              "speed",
+              0.089
+            ],
+            [
+              1216,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.020399999999999998,
+            "pitch_deg": -1.94,
+            "axle_speed_m_s": -0.027,
+            "pitch_rate_rad_s": -0.026
+          },
+          "initial_reference_x_m": -0.0068,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 967009,
+        "initial": {
+          "qpos": [
+            -0.020399999999999998,
+            0.0,
+            0.5072356043792063,
+            0.9998566961576574,
+            0.0,
+            -0.01692888503989769,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.0378551868289939,
+            0.0,
+            -0.0007467404795002181,
+            0.0,
+            -0.026,
+            0.0,
+            0.0,
+            0.0,
+            -0.27399999999999997,
+            0.0,
+            0.0,
+            -0.27399999999999997
+          ],
+          "wheel_load_n": [
+            41.00842230640717,
+            41.00792248273809
+          ]
+        }
+      }
+    ],
+    "confirmation": [
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_positive_01",
+          "steps": 1569,
+          "commands": [
+            [
+              224,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.04611,
+            "pitch_deg": -0.62,
+            "axle_speed_m_s": 0.026,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": 0.00711,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968000,
+        "initial": {
+          "qpos": [
+            0.04611,
+            0.0,
+            0.5078326275356652,
+            0.9999853631686856,
+            0.0,
+            -0.005410494283530485,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.03394310223493074,
+            0.0,
+            0.0003628114943730482,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.2698888888888888,
+            0.0,
+            0.0,
+            0.2698888888888888
+          ],
+          "wheel_load_n": [
+            39.424355374565536,
+            39.42282124758651
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_positive_02",
+          "steps": 1606,
+          "commands": [
+            [
+              225,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.05023999999999999,
+            "pitch_deg": -0.86,
+            "axle_speed_m_s": 0.067,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": 0.00724,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968001,
+        "initial": {
+          "qpos": [
+            0.05023999999999999,
+            0.0,
+            0.5077441180325831,
+            0.9999718382517224,
+            0.0,
+            -0.007504845332926968,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.05905848718644744,
+            0.0,
+            -0.00039608020297830283,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.7634444444444448,
+            0.0,
+            0.0,
+            0.7634444444444448
+          ],
+          "wheel_load_n": [
+            39.594291094010124,
+            39.59273408859359
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_positive_03",
+          "steps": 1643,
+          "commands": [
+            [
+              226,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.05537,
+            "pitch_deg": -0.92,
+            "axle_speed_m_s": -0.009,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": 0.00737,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968002,
+        "initial": {
+          "qpos": [
+            0.05537,
+            0.0,
+            0.5077205985854214,
+            0.9999677716500991,
+            0.0,
+            -0.008028428310396471,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.0010589063150115274,
+            0.0,
+            0.0004043963170542179,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.11900000000000001,
+            0.0,
+            0.0,
+            -0.11900000000000001
+          ],
+          "wheel_load_n": [
+            39.65877575276494,
+            39.657208439045284
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_positive_04",
+          "steps": 1680,
+          "commands": [
+            [
+              227,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.0605,
+            "pitch_deg": -0.99,
+            "axle_speed_m_s": 0.037,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": 0.0075,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968003,
+        "initial": {
+          "qpos": [
+            0.0605,
+            0.0,
+            0.5076924555268576,
+            0.9999626807904812,
+            0.0,
+            -0.00863927232549629,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.029059406304731868,
+            0.0,
+            -0.000414097889005478,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.4301111111111113,
+            0.0,
+            0.0,
+            0.4301111111111113
+          ],
+          "wheel_load_n": [
+            39.71625540132236,
+            39.71468140082577
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_positive_05",
+          "steps": 1717,
+          "commands": [
+            [
+              228,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.06363,
+            "pitch_deg": -1.15,
+            "axle_speed_m_s": 0.074,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": 0.00763,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968004,
+        "initial": {
+          "qpos": [
+            0.06363,
+            0.0,
+            0.5076252830095904,
+            0.9999496433554291,
+            0.0,
+            -0.010035474744629333,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.08193940635614452,
+            0.0,
+            0.00043627056630352767,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.8032222222222226,
+            0.0,
+            0.0,
+            0.8032222222222226
+          ],
+          "wheel_load_n": [
+            39.865860786975084,
+            39.86496598302685
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_positive_06",
+          "steps": 1754,
+          "commands": [
+            [
+              229,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.06776,
+            "pitch_deg": -1.3,
+            "axle_speed_m_s": -0.018,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": 0.00776,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968005,
+        "initial": {
+          "qpos": [
+            0.06776,
+            0.0,
+            0.5075587135841821,
+            0.9999356502602301,
+            0.0,
+            -0.011344396795372308,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.02593823699587639,
+            0.0,
+            -0.00045705436472061545,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.1809999999999999,
+            0.0,
+            0.0,
+            -0.1809999999999999
+          ],
+          "wheel_load_n": [
+            40.07130098473526,
+            40.0696791618612
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_positive_01",
+          "steps": 2185,
+          "commands": [
+            [
+              96,
+              "speed",
+              0.0
+            ],
+            [
+              947,
+              "speed",
+              0.079
+            ],
+            [
+              1241,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.04911,
+            "pitch_deg": -0.77,
+            "axle_speed_m_s": 0.042,
+            "pitch_rate_rad_s": 0.018
+          },
+          "initial_reference_x_m": 0.00711,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968006,
+        "initial": {
+          "qpos": [
+            0.04911,
+            0.0,
+            0.5077783531885318,
+            0.9999774241264215,
+            0.0,
+            -0.006719467053775296,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.04952411858890542,
+            0.0,
+            0.00036341547187002294,
+            0.0,
+            0.018,
+            0.0,
+            0.0,
+            0.0,
+            0.44866666666666655,
+            0.0,
+            0.0,
+            0.44866666666666655
+          ],
+          "wheel_load_n": [
+            39.52498684497765,
+            39.523438738027465
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_positive_02",
+          "steps": 2219,
+          "commands": [
+            [
+              105,
+              "speed",
+              0.0
+            ],
+            [
+              986,
+              "speed",
+              0.087
+            ],
+            [
+              1289,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.054040000000000005,
+            "pitch_deg": -0.87,
+            "axle_speed_m_s": 0.049,
+            "pitch_rate_rad_s": -0.018
+          },
+          "initial_reference_x_m": 0.00724,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968007,
+        "initial": {
+          "qpos": [
+            0.054040000000000005,
+            0.0,
+            0.507740236790956,
+            0.9999711795228081,
+            0.0,
+            -0.007592109309263441,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.04147652715031128,
+            0.0,
+            -0.0003765469759583465,
+            0.0,
+            -0.018,
+            0.0,
+            0.0,
+            0.0,
+            0.5624444444444446,
+            0.0,
+            0.0,
+            0.5624444444444446
+          ],
+          "wheel_load_n": [
+            39.604817877030754,
+            39.60325901553405
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_positive_03",
+          "steps": 2253,
+          "commands": [
+            [
+              114,
+              "speed",
+              0.0
+            ],
+            [
+              1025,
+              "speed",
+              0.095
+            ],
+            [
+              1337,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.05897,
+            "pitch_deg": -0.97,
+            "axle_speed_m_s": 0.056,
+            "pitch_rate_rad_s": 0.018
+          },
+          "initial_reference_x_m": 0.00737,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968008,
+        "initial": {
+          "qpos": [
+            0.05897,
+            0.0,
+            0.5077005737285646,
+            0.9999641733976417,
+            0.0,
+            -0.00846474578303008,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.06352280419266895,
+            0.0,
+            0.0003896773330192782,
+            0.0,
+            0.018,
+            0.0,
+            0.0,
+            0.0,
+            0.6042222222222224,
+            0.0,
+            0.0,
+            0.6042222222222224
+          ],
+          "wheel_load_n": [
+            39.695438510217,
+            39.6938677535189
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_positive_04",
+          "steps": 2287,
+          "commands": [
+            [
+              123,
+              "speed",
+              0.0
+            ],
+            [
+              1064,
+              "speed",
+              0.10300000000000001
+            ],
+            [
+              1385,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.06390000000000001,
+            "pitch_deg": -1.07,
+            "axle_speed_m_s": 0.063,
+            "pitch_rate_rad_s": -0.018
+          },
+          "initial_reference_x_m": 0.0075,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968009,
+        "initial": {
+          "qpos": [
+            0.06390000000000001,
+            0.0,
+            0.5076593641221776,
+            0.9999564057562574,
+            0.0,
+            -0.00933737581052458,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.05547788738011701,
+            0.0,
+            -0.000402806503055475,
+            0.0,
+            -0.018,
+            0.0,
+            0.0,
+            0.0,
+            0.7179999999999997,
+            0.0,
+            0.0,
+            0.7179999999999997
+          ],
+          "wheel_load_n": [
+            39.79564895623024,
+            39.79406521799376
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_braking_positive_01",
+          "steps": 1708,
+          "commands": [
+            [
+              22,
+              "speed",
+              0.077
+            ],
+            [
+              455,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.01511,
+            "pitch_deg": 0.48,
+            "axle_speed_m_s": 0.006,
+            "pitch_rate_rad_s": -0.011
+          },
+          "initial_reference_x_m": 0.00711,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968010,
+        "initial": {
+          "qpos": [
+            0.01511,
+            0.0,
+            0.5081242664887567,
+            0.9999912270311376,
+            0.0,
+            0.0041887779554038804,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.0013981769382835725,
+            0.0,
+            -0.00012172795972675577,
+            0.0,
+            -0.011,
+            0.0,
+            0.0,
+            0.0,
+            0.07766666666666665,
+            0.0,
+            0.0,
+            0.07766666666666665
+          ],
+          "wheel_load_n": [
+            39.33965555422445,
+            39.33816450711461
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_braking_positive_02",
+          "steps": 1769,
+          "commands": [
+            [
+              32,
+              "speed",
+              0.096
+            ],
+            [
+              518,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.01824,
+            "pitch_deg": 0.7,
+            "axle_speed_m_s": 0.017,
+            "pitch_rate_rad_s": -0.011
+          },
+          "initial_reference_x_m": 0.00724,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968011,
+        "initial": {
+          "qpos": [
+            0.01824,
+            0.0,
+            0.5081601226300431,
+            0.9999813422410571,
+            0.0,
+            0.006108614390678361,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.012397743461029152,
+            0.0,
+            -0.00010405737371501129,
+            0.0,
+            -0.011,
+            0.0,
+            0.0,
+            0.0,
+            0.19988888888888898,
+            0.0,
+            0.0,
+            0.19988888888888898
+          ],
+          "wheel_load_n": [
+            39.45782935903489,
+            39.45633503443058
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_braking_positive_03",
+          "steps": 1830,
+          "commands": [
+            [
+              42,
+              "speed",
+              0.11499999999999999
+            ],
+            [
+              581,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.02137,
+            "pitch_deg": 0.9199999999999999,
+            "axle_speed_m_s": 0.027999999999999997,
+            "pitch_rate_rad_s": -0.011
+          },
+          "initial_reference_x_m": 0.00737,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968012,
+        "initial": {
+          "qpos": [
+            0.02137,
+            0.0,
+            0.5081884867303451,
+            0.9999677716500991,
+            0.0,
+            0.008028428310396471,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.02339737783698295,
+            0.0,
+            -8.638525353701925e-05,
+            0.0,
+            -0.011,
+            0.0,
+            0.0,
+            0.0,
+            0.3221111111111112,
+            0.0,
+            0.0,
+            0.3221111111111112
+          ],
+          "wheel_load_n": [
+            39.62243485257717,
+            39.62093287594128
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_disturbance_positive_01",
+          "steps": 2307,
+          "commands": [
+            [
+              24,
+              "speed",
+              0.083
+            ],
+            [
+              639,
+              "speed",
+              -0.077
+            ],
+            [
+              1207,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.01491,
+            "pitch_deg": 1.33,
+            "axle_speed_m_s": 0.022,
+            "pitch_rate_rad_s": 0.029
+          },
+          "initial_reference_x_m": 0.00711,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968013,
+        "initial": {
+          "qpos": [
+            0.01491,
+            0.0,
+            0.5082213540684571,
+            0.9999326460368737,
+            0.0,
+            0.011606178944692253,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.03413550471152821,
+            0.0,
+            0.00014090743933609312,
+            0.0,
+            0.029,
+            0.0,
+            0.0,
+            0.0,
+            0.21544444444444433,
+            0.0,
+            0.0,
+            0.21544444444444433
+          ],
+          "wheel_load_n": [
+            39.9619630882528,
+            39.96120929396804
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_disturbance_positive_02",
+          "steps": 2356,
+          "commands": [
+            [
+              31,
+              "position",
+              0.286
+            ],
+            [
+              1101,
+              "position",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.01704,
+            "pitch_deg": 1.58,
+            "axle_speed_m_s": 0.032,
+            "pitch_rate_rad_s": -0.029
+          },
+          "initial_reference_x_m": 0.00724,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "positive",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968014,
+        "initial": {
+          "qpos": [
+            0.01704,
+            0.0,
+            0.5082286231558238,
+            0.9999049456400823,
+            0.0,
+            0.013787664214945474,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.019863995986991824,
+            0.0,
+            -8.795513761593024e-05,
+            0.0,
+            -0.029,
+            0.0,
+            0.0,
+            0.0,
+            0.3845555555555557,
+            0.0,
+            0.0,
+            0.3845555555555557
+          ],
+          "wheel_load_n": [
+            40.19123043459251,
+            40.190473777499626
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_disturbance_positive_03",
+          "steps": 2405,
+          "commands": [
+            [
+              38,
+              "speed",
+              0.10500000000000001
+            ],
+            [
+              673,
+              "speed",
+              -0.103
+            ],
+            [
+              1233,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": 0.01917,
+            "pitch_deg": 1.83,
+            "axle_speed_m_s": 0.041999999999999996,
+            "pitch_rate_rad_s": 0.029
+          },
+          "initial_reference_x_m": 0.00737,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "positive",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968015,
+        "initial": {
+          "qpos": [
+            0.01917,
+            0.0,
+            0.5082262163028016,
+            0.9998724860504196,
+            0.0,
+            0.01596908386080757,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.05413627226246541,
+            0.0,
+            3.5001161356732574e-05,
+            0.0,
+            0.029,
+            0.0,
+            0.0,
+            0.0,
+            0.43766666666666676,
+            0.0,
+            0.0,
+            0.43766666666666676
+          ],
+          "wheel_load_n": [
+            40.48654212572139,
+            40.48577917975712
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_negative_01",
+          "steps": 1569,
+          "commands": [
+            [
+              230,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.04611,
+            "pitch_deg": 0.62,
+            "axle_speed_m_s": -0.026,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": -0.00711,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968016,
+        "initial": {
+          "qpos": [
+            -0.04611,
+            0.0,
+            0.5081479508555029,
+            0.9999853631686856,
+            0.0,
+            0.005410494283530485,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.033949093496874104,
+            0.0,
+            -0.00019083467442973772,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.2698888888888888,
+            0.0,
+            0.0,
+            -0.2698888888888888
+          ],
+          "wheel_load_n": [
+            39.43477260930106,
+            39.4332773502298
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_negative_02",
+          "steps": 1606,
+          "commands": [
+            [
+              231,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.05023999999999999,
+            "pitch_deg": 0.86,
+            "axle_speed_m_s": -0.067,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": -0.00724,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968017,
+        "initial": {
+          "qpos": [
+            -0.05023999999999999,
+            0.0,
+            0.5081814941048407,
+            0.9999718382517224,
+            0.0,
+            0.007504845332926968,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.059050176876198256,
+            0.0,
+            0.00015753601263793023,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.7634444444444444,
+            0.0,
+            0.0,
+            -0.7634444444444444
+          ],
+          "wheel_load_n": [
+            39.62245636136221,
+            39.6209506419673
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_negative_03",
+          "steps": 1643,
+          "commands": [
+            [
+              232,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.05537,
+            "pitch_deg": 0.92,
+            "axle_speed_m_s": 0.009,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": -0.00737,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968018,
+        "initial": {
+          "qpos": [
+            -0.05537,
+            0.0,
+            0.5081884867303451,
+            0.9999677716500991,
+            0.0,
+            0.008028428310396471,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.0010500162638796412,
+            0.0,
+            -0.00014921089247303313,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.11900000000000001,
+            0.0,
+            0.0,
+            0.11900000000000001
+          ],
+          "wheel_load_n": [
+            39.62968040843353,
+            39.62817717418033
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_negative_04",
+          "steps": 1680,
+          "commands": [
+            [
+              233,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.0605,
+            "pitch_deg": 0.99,
+            "axle_speed_m_s": -0.037,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": -0.0075,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968019,
+        "initial": {
+          "qpos": [
+            -0.0605,
+            0.0,
+            0.5081959404390451,
+            0.9999626807904812,
+            0.0,
+            0.00863927232549629,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.02904983990160316,
+            0.0,
+            0.00013949804611404108,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.43011111111111094,
+            0.0,
+            0.0,
+            -0.43011111111111094
+          ],
+          "wheel_load_n": [
+            39.72743745301551,
+            39.725927171488784
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_negative_05",
+          "steps": 1717,
+          "commands": [
+            [
+              234,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.06363,
+            "pitch_deg": 1.15,
+            "axle_speed_m_s": -0.074,
+            "pitch_rate_rad_s": -0.019
+          },
+          "initial_reference_x_m": -0.00763,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968020,
+        "initial": {
+          "qpos": [
+            -0.06363,
+            0.0,
+            0.5082101290537198,
+            0.9999496433554291,
+            0.0,
+            0.010035474744629333,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.08195051865145056,
+            0.0,
+            -0.00011729649588741232,
+            0.0,
+            -0.019,
+            0.0,
+            0.0,
+            0.0,
+            -0.8032222222222224,
+            0.0,
+            0.0,
+            -0.8032222222222224
+          ],
+          "wheel_load_n": [
+            39.908270490327965,
+            39.906747245826864
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_hold_negative_06",
+          "steps": 1754,
+          "commands": [
+            [
+              235,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.06776,
+            "pitch_deg": 1.3,
+            "axle_speed_m_s": 0.018,
+            "pitch_rate_rad_s": 0.019
+          },
+          "initial_reference_x_m": -0.00776,
+          "cruise": null,
+          "stratum": "hold",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968021,
+        "initial": {
+          "qpos": [
+            -0.06776,
+            0.0,
+            0.5082198315594264,
+            0.9999356502602301,
+            0.0,
+            0.011344396795372308,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            0.02595079848662562,
+            0.0,
+            9.648170853914344e-05,
+            0.0,
+            0.019,
+            0.0,
+            0.0,
+            0.0,
+            0.18100000000000008,
+            0.0,
+            0.0,
+            0.18100000000000008
+          ],
+          "wheel_load_n": [
+            39.93970093929161,
+            39.938947717860174
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_negative_01",
+          "steps": 2185,
+          "commands": [
+            [
+              96,
+              "speed",
+              0.0
+            ],
+            [
+              952,
+              "speed",
+              -0.079
+            ],
+            [
+              1246,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.04911,
+            "pitch_deg": 0.77,
+            "axle_speed_m_s": -0.042,
+            "pitch_rate_rad_s": -0.018
+          },
+          "initial_reference_x_m": -0.00711,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968022,
+        "initial": {
+          "qpos": [
+            -0.04911,
+            0.0,
+            0.508169960262928,
+            0.9999774241264215,
+            0.0,
+            0.006719467053775296,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.04953116765609783,
+            0.0,
+            -0.00016107476789552468,
+            0.0,
+            -0.018,
+            0.0,
+            0.0,
+            0.0,
+            -0.4486666666666666,
+            0.0,
+            0.0,
+            -0.4486666666666666
+          ],
+          "wheel_load_n": [
+            39.540794721118445,
+            39.53929422360506
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_negative_02",
+          "steps": 2219,
+          "commands": [
+            [
+              105,
+              "speed",
+              0.0
+            ],
+            [
+              991,
+              "speed",
+              -0.087
+            ],
+            [
+              1294,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.054040000000000005,
+            "pitch_deg": 0.87,
+            "axle_speed_m_s": -0.049,
+            "pitch_rate_rad_s": 0.018
+          },
+          "initial_reference_x_m": -0.00724,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968023,
+        "initial": {
+          "qpos": [
+            -0.054040000000000005,
+            0.0,
+            0.5081826982428697,
+            0.9999711795228081,
+            0.0,
+            0.007592109309263441,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.04146856268616212,
+            0.0,
+            0.000147930162026162,
+            0.0,
+            0.018,
+            0.0,
+            0.0,
+            0.0,
+            -0.5624444444444443,
+            0.0,
+            0.0,
+            -0.5624444444444443
+          ],
+          "wheel_load_n": [
+            39.623921337589394,
+            39.62241634956209
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_negative_03",
+          "steps": 2253,
+          "commands": [
+            [
+              114,
+              "speed",
+              0.0
+            ],
+            [
+              1030,
+              "speed",
+              -0.095
+            ],
+            [
+              1342,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.05897,
+            "pitch_deg": 0.97,
+            "axle_speed_m_s": -0.056,
+            "pitch_rate_rad_s": -0.018
+          },
+          "initial_reference_x_m": -0.00737,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968024,
+        "initial": {
+          "qpos": [
+            -0.05897,
+            0.0,
+            0.5081938882101812,
+            0.9999641733976417,
+            0.0,
+            0.00846474578303008,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.06353168402951374,
+            0.0,
+            -0.00013478510553587223,
+            0.0,
+            -0.018,
+            0.0,
+            0.0,
+            0.0,
+            -0.6042222222222221,
+            0.0,
+            0.0,
+            -0.6042222222222221
+          ],
+          "wheel_load_n": [
+            39.71471859990317,
+            39.71320817383707
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_departure_negative_04",
+          "steps": 2287,
+          "commands": [
+            [
+              123,
+              "speed",
+              0.0
+            ],
+            [
+              1069,
+              "speed",
+              -0.10300000000000001
+            ],
+            [
+              1390,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.06390000000000001,
+            "pitch_deg": 1.07,
+            "axle_speed_m_s": -0.063,
+            "pitch_rate_rad_s": 0.018
+          },
+          "initial_reference_x_m": -0.0075,
+          "cruise": null,
+          "stratum": "departure",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968025,
+        "initial": {
+          "qpos": [
+            -0.06390000000000001,
+            0.0,
+            0.5082035301307758,
+            0.9999564057562574,
+            0.0,
+            0.00933737581052458,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.055468092197626134,
+            0.0,
+            0.00012163963846677541,
+            0.0,
+            0.018,
+            0.0,
+            0.0,
+            0.0,
+            -0.7179999999999997,
+            0.0,
+            0.0,
+            -0.7179999999999997
+          ],
+          "wheel_load_n": [
+            39.81818741939996,
+            39.81667048513394
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_braking_negative_01",
+          "steps": 1708,
+          "commands": [
+            [
+              22,
+              "speed",
+              -0.077
+            ],
+            [
+              455,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.01511,
+            "pitch_deg": -0.48,
+            "axle_speed_m_s": -0.006,
+            "pitch_rate_rad_s": 0.011
+          },
+          "initial_reference_x_m": -0.00711,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968026,
+        "initial": {
+          "qpos": [
+            -0.01511,
+            0.0,
+            0.5078801433001974,
+            0.9999912270311376,
+            0.0,
+            -0.0041887779554038804,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.0014008623466361435,
+            0.0,
+            0.0001988115513122653,
+            0.0,
+            0.011,
+            0.0,
+            0.0,
+            0.0,
+            -0.07766666666666665,
+            0.0,
+            0.0,
+            -0.07766666666666665
+          ],
+          "wheel_load_n": [
+            39.35950220949769,
+            39.35797807807944
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_braking_negative_02",
+          "steps": 1769,
+          "commands": [
+            [
+              32,
+              "speed",
+              -0.096
+            ],
+            [
+              518,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.01824,
+            "pitch_deg": -0.7,
+            "axle_speed_m_s": -0.017,
+            "pitch_rate_rad_s": 0.011
+          },
+          "initial_reference_x_m": -0.00724,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968027,
+        "initial": {
+          "qpos": [
+            -0.01824,
+            0.0,
+            0.5078041143389037,
+            0.9999813422410571,
+            0.0,
+            -0.006108614390678361,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.012401659629928353,
+            0.0,
+            0.00021646946318996311,
+            0.0,
+            0.011,
+            0.0,
+            0.0,
+            0.0,
+            -0.19988888888888895,
+            0.0,
+            0.0,
+            -0.19988888888888895
+          ],
+          "wheel_load_n": [
+            39.48674817917903,
+            39.48520450425867
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_braking_negative_03",
+          "steps": 1830,
+          "commands": [
+            [
+              42,
+              "speed",
+              -0.11499999999999999
+            ],
+            [
+              581,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.02137,
+            "pitch_deg": -0.9199999999999999,
+            "axle_speed_m_s": -0.027999999999999997,
+            "pitch_rate_rad_s": 0.011
+          },
+          "initial_reference_x_m": -0.00737,
+          "cruise": null,
+          "stratum": "braking",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968028,
+        "initial": {
+          "qpos": [
+            -0.02137,
+            0.0,
+            0.5077205985854214,
+            0.9999677716500991,
+            0.0,
+            -0.008028428310396471,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.02340252470869088,
+            0.0,
+            0.00023412418355770508,
+            0.0,
+            0.011,
+            0.0,
+            0.0,
+            0.0,
+            -0.3221111111111112,
+            0.0,
+            0.0,
+            -0.3221111111111112
+          ],
+          "wheel_load_n": [
+            39.660528660840505,
+            39.65896062710993
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_disturbance_negative_01",
+          "steps": 2307,
+          "commands": [
+            [
+              24,
+              "speed",
+              -0.083
+            ],
+            [
+              639,
+              "speed",
+              0.077
+            ],
+            [
+              1207,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.01491,
+            "pitch_deg": -1.33,
+            "axle_speed_m_s": -0.022,
+            "pitch_rate_rad_s": -0.029
+          },
+          "initial_reference_x_m": -0.00711,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968029,
+        "initial": {
+          "qpos": [
+            -0.01491,
+            0.0,
+            0.5075449822340095,
+            0.9999326460368737,
+            0.0,
+            -0.011606178944692253,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.03411588953916483,
+            0.0,
+            -0.0007039532546554529,
+            0.0,
+            -0.029,
+            0.0,
+            0.0,
+            0.0,
+            -0.21544444444444452,
+            0.0,
+            0.0,
+            -0.21544444444444452
+          ],
+          "wheel_load_n": [
+            40.11034551239411,
+            40.108718520344596
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_disturbance_negative_02",
+          "steps": 2356,
+          "commands": [
+            [
+              31,
+              "position",
+              -0.286
+            ],
+            [
+              1101,
+              "position",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.01704,
+            "pitch_deg": -1.58,
+            "axle_speed_m_s": -0.032,
+            "pitch_rate_rad_s": 0.029
+          },
+          "initial_reference_x_m": -0.00724,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "negative",
+          "noise_member": false,
+          "delay_member": false
+        },
+        "seed": 968030,
+        "initial": {
+          "qpos": [
+            -0.01704,
+            0.0,
+            0.5074251434367563,
+            0.9999049456400823,
+            0.0,
+            -0.013787664214945474,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.01988729736114331,
+            0.0,
+            0.0007568119268470334,
+            0.0,
+            0.029,
+            0.0,
+            0.0,
+            0.0,
+            -0.3845555555555557,
+            0.0,
+            0.0,
+            -0.3845555555555557
+          ],
+          "wheel_load_n": [
+            40.469624523360345,
+            40.46795025900731
+          ]
+        }
+      },
+      {
+        "profile": {
+          "name": "stage9f_confirmation_disturbance_negative_03",
+          "steps": 2405,
+          "commands": [
+            [
+              38,
+              "speed",
+              -0.10500000000000001
+            ],
+            [
+              673,
+              "speed",
+              0.103
+            ],
+            [
+              1233,
+              "speed",
+              0.0
+            ]
+          ],
+          "start": {
+            "x_m": -0.01917,
+            "pitch_deg": -1.83,
+            "axle_speed_m_s": -0.041999999999999996,
+            "pitch_rate_rad_s": -0.029
+          },
+          "initial_reference_x_m": -0.00737,
+          "cruise": null,
+          "stratum": "disturbance",
+          "side": "negative",
+          "noise_member": true,
+          "delay_member": true
+        },
+        "seed": 968031,
+        "initial": {
+          "qpos": [
+            -0.01917,
+            0.0,
+            0.5072956439962096,
+            0.9998724860504196,
+            0.0,
+            -0.01596908386080757,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0,
+            -0.5,
+            0.9187,
+            0.0
+          ],
+          "qvel": [
+            -0.054109285130150384,
+            0.0,
+            -0.0008096561904304484,
+            0.0,
+            -0.029,
+            0.0,
+            0.0,
+            0.0,
+            -0.43766666666666676,
+            0.0,
+            0.0,
+            -0.43766666666666676
+          ],
+          "wheel_load_n": [
+            40.86589033789748,
+            40.86539575180841
+          ]
+        }
+      }
+    ],
+    "version": "stage9f-estimation-v1",
+    "methods_ms": {
+      "R": 0,
+      "E5": 5,
+      "E10": 10,
+      "E20": 20
+    },
+    "noise": {
+      "dev": 966301,
+      "confirmation": [
+        966401,
+        966419
+      ],
+      "rules": [
+        {
+          "name": "clean",
+          "noise_sd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "delay": 0,
+          "torso_factor": 1.0,
+          "seeds": [
+            0
+          ]
+        },
+        {
+          "name": "velocity_2mm_s",
+          "noise_sd": [
+            0.0,
+            0.0,
+            0.0,
+            0.002,
+            0.0
+          ],
+          "delay": 0,
+          "torso_factor": 1.0,
+          "seeds": [
+            966401,
+            966419
+          ]
+        },
+        {
+          "name": "velocity_5mm_s",
+          "noise_sd": [
+            0.0,
+            0.0,
+            0.0,
+            0.005,
+            0.0
+          ],
+          "delay": 0,
+          "torso_factor": 1.0,
+          "seeds": [
+            966401,
+            966419
+          ]
+        },
+        {
+          "name": "delay_10ms",
+          "noise_sd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "delay": 1,
+          "torso_factor": 1.0,
+          "seeds": [
+            0
+          ]
+        }
+      ]
+    },
+    "diagnostic_cases": [
+      "stage9e_hold_positive_02",
+      "stage9e_hold_negative_02"
+    ],
+    "diagnostic_tape": 951341,
+    "stage9e_sha256": "bbe7cc6eeaee031a33aa7719b37522457bde1ca708c061b727fa2156fd946185",
+    "stage9e_release_sha256": "e8899af2bd3eab87c2756331f78ef6ba494b9cd382baefa3e2909f0032ec21fe",
+    "mjcf_sha1": "d02d7cb752932885ad48cf8edb38c6b4ddd80252",
+    "acceptance": {
+      "rms_x_m": 0.04,
+      "peak_x_m": 0.09,
+      "rms_v_m_s": 0.025,
+      "peak_pitch_deg": 5.0,
+      "min_load_n": 25.0,
+      "saturation_fraction": 0.01,
+      "settle_s_after_hold": 7.5,
+      "speed_settle_s_after_hold": 1.0,
+      "final_stop_speed_m_s": 0.005,
+      "stop_overshoot_m": 0.05,
+      "reversal_lag_s": 0.75,
+      "cruise_error_m_s": 0.02,
+      "settle_x_m": 0.01,
+      "settle_v_m_s": 0.01,
+      "settle_dwell_s": 0.5,
+      "reversal_threshold_m_s": 0.01
+    },
+    "limits": {
+      "speed_m_s": 0.15,
+      "acceleration_m_s2": 0.12,
+      "control_dt_s": 0.01
+    },
+    "sources": {
+      "docs/stage9f/protocol.py": "f6df68c5daf1e40d68e9ccc97a22e75a50e36529435c5483517b913474103cf5",
+      "docs/stage9f/estimator.py": "99187474f372c589cd6dddfbee2a17fdd0a41d5d6cf9e43e817cee97d2d1b786",
+      "docs/stage9f/execute.py": "876fc3b60b3839e2901354fd8c14cfb6bd3ff7662f2f69bbe032682ae71a8a62",
+      "docs/stage9f/diagnosis.py": "f7d07e25254c479add8b88d9c97a5c154e3c70cb23b03446f0a36e441f664b95",
+      "docs/stage9e/protocol_v1.json": "0469502eff929b087b8601f8b615a5ad365fda764bfc1ab99f3db1dbe65176f2",
+      "docs/stage9e/simulation.py": "85ee537ed17a810aaf8c9b7eac0e862b7402238a2a7ad1d0eda91ed8245186ed",
+      "docs/stage9d/controller.py": "9d214bad14bf6a16364f48248b3a7fe6708c564750d35efe161ba7317e1ba4a7",
+      "docs/stage9c/controller.py": "03e1bd3d7906251fe940870e96bb96dc317ec1cd99c764fe3c2773c95b046a10",
+      "controllers/command_imitation.py": "9540dbf37277afdf8c8a1e68b5ee202604581432dfa246c97bea1cb3621261ee",
+      "controllers/reference_tracking.py": "a7662322a0bdbdfbc145114fa666a750ac6fbd9c620335aac83be82a8f4c7db1",
+      "controllers/hold_position_tracking.py": "dcd55f1eb0eb15d02c14d6ff489600d743f5bc57e0e9dd947bd1754ed81d78a9",
+      "controllers/balance_controller.py": "484a62758d89c9920decf09c3dba608df9abb032c845bde10c67e249ede0ac34",
+      "docs/stage9c/replay.py": "fe4b8e2b6eb85c3dc0dd93a2e6a3a53d7e17ca70c151cf5baf028501e4746a4f",
+      "docs/stage9d/evaluate.py": "779c331c8e05a7f70f5bc9094d73bad0b471429b467c23ad3fd68b5fa573a2dc",
+      "rl/stage9b.py": "2f9ae8a4be2694c4745955597a22336348ea7de4f2185c4a4bb91dc671fda996",
+      "rl/success_criteria.py": "894bb9a0b268be6cfa3ebb564ec24a63ebffebcfe145586324991a3ab319a352",
+      "scripts/run_stage8.py": "a7a6b918f24aa3af7afb09d0541f6ee01564ffcda849b86326c1913806983194",
+      "rl/envs/wheel_legged_balance.py": "2553ccf42898e34ed08e24689481d918a70ef8392bd22b8e6299020a966174e9",
+      "rl/reset_distribution.py": "08d80ee2372ab88619b8df4e1cc5491eb68eeb0a890fb078b9fa6d9ef7622207"
+    },
+    "selection": {
+      "dev_min_net_gains": 1,
+      "dev_min_neural_seeds": 2,
+      "confirmation_min_net_gain_per_seed": 3,
+      "confirmation_min_neural_seeds": 2,
+      "third_seed_min_net_gain": 0,
+      "require_gain_each_sign": true,
+      "reject_new_clean_or_nominal_losses": true,
+      "reject_physical_regressions": true,
+      "require_all_published_10ms_passes_for_unconditional_GO": true,
+      "min_improvement_scope": "64 independent noise pairs per seed across both levels and tapes",
+      "tie_order": [
+        "no delay losses",
+        "less strict delay losses",
+        "more new-development noise passes",
+        "more passing first persistent speed",
+        "equivalent torque oscillation then smaller time constant"
+      ],
+      "torque_tie_bucket_nm": 0.005,
+      "cpu_samples": 4000,
+      "cpu_warmup": 400
+    },
+    "matrix": {
+      "dev_delay": [
+        "stage9f_development_hold_positive_01",
+        "stage9f_development_departure_positive_01",
+        "stage9f_development_disturbance_positive_01",
+        "stage9f_development_hold_negative_01",
+        "stage9f_development_departure_negative_01",
+        "stage9f_development_disturbance_negative_01"
+      ],
+      "conf_noise": [
+        "stage9f_confirmation_hold_positive_01",
+        "stage9f_confirmation_hold_positive_02",
+        "stage9f_confirmation_hold_positive_05",
+        "stage9f_confirmation_departure_positive_02",
+        "stage9f_confirmation_departure_positive_04",
+        "stage9f_confirmation_braking_positive_02",
+        "stage9f_confirmation_disturbance_positive_01",
+        "stage9f_confirmation_disturbance_positive_03",
+        "stage9f_confirmation_hold_negative_01",
+        "stage9f_confirmation_hold_negative_02",
+        "stage9f_confirmation_hold_negative_05",
+        "stage9f_confirmation_departure_negative_02",
+        "stage9f_confirmation_departure_negative_04",
+        "stage9f_confirmation_braking_negative_02",
+        "stage9f_confirmation_disturbance_negative_01",
+        "stage9f_confirmation_disturbance_negative_03"
+      ],
+      "conf_delay": [
+        "stage9f_confirmation_hold_positive_01",
+        "stage9f_confirmation_hold_positive_02",
+        "stage9f_confirmation_hold_positive_05",
+        "stage9f_confirmation_departure_positive_02",
+        "stage9f_confirmation_departure_positive_04",
+        "stage9f_confirmation_braking_positive_02",
+        "stage9f_confirmation_disturbance_positive_01",
+        "stage9f_confirmation_disturbance_positive_03",
+        "stage9f_confirmation_hold_negative_01",
+        "stage9f_confirmation_hold_negative_02",
+        "stage9f_confirmation_hold_negative_05",
+        "stage9f_confirmation_departure_negative_02",
+        "stage9f_confirmation_departure_negative_04",
+        "stage9f_confirmation_braking_negative_02",
+        "stage9f_confirmation_disturbance_negative_01",
+        "stage9f_confirmation_disturbance_negative_03"
+      ],
+      "dev_attempts": 608,
+      "conf_attempts_two_arms": 896,
+      "enabled_preservation_attempts": 370,
+      "r_parity_attempts": 258
+    }
+  },
+  "sha256": "da40b41a16ada3304606a9a2c5aac4a720503e2a313118fd1fa1051bc04ae939"
+}
