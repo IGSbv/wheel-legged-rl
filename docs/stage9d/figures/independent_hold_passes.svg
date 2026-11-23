@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="386" viewBox="0 0 780 386" role="img" aria-labelledby="title description">
+<title id="title">Independent startup-hold recovery</title>
+<desc id="description">Strict passes on 16 frozen hold cases</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#192738">
+<text x="22" y="30" font-size="20" font-weight="bold">Independent startup-hold recovery</text>
+<text x="22" y="51" font-size="13">Strict passes on 16 frozen hold cases</text>
+<path d="M176,73v230" stroke="#e1e6eb"/>
+<text x="176" y="324" text-anchor="middle" font-size="10">0</text>
+<path d="M209,73v230" stroke="#e1e6eb"/>
+<text x="209" y="324" text-anchor="middle" font-size="10">1</text>
+<path d="M242,73v230" stroke="#e1e6eb"/>
+<text x="242" y="324" text-anchor="middle" font-size="10">2</text>
+<path d="M275,73v230" stroke="#e1e6eb"/>
+<text x="275" y="324" text-anchor="middle" font-size="10">3</text>
+<path d="M308,73v230" stroke="#e1e6eb"/>
+<text x="308" y="324" text-anchor="middle" font-size="10">4</text>
+<path d="M341,73v230" stroke="#e1e6eb"/>
+<text x="341" y="324" text-anchor="middle" font-size="10">5</text>
+<path d="M374,73v230" stroke="#e1e6eb"/>
+<text x="374" y="324" text-anchor="middle" font-size="10">6</text>
+<path d="M407,73v230" stroke="#e1e6eb"/>
+<text x="407" y="324" text-anchor="middle" font-size="10">7</text>
+<path d="M440,73v230" stroke="#e1e6eb"/>
+<text x="440" y="324" text-anchor="middle" font-size="10">8</text>
+<path d="M473,73v230" stroke="#e1e6eb"/>
+<text x="473" y="324" text-anchor="middle" font-size="10">9</text>
+<path d="M506,73v230" stroke="#e1e6eb"/>
+<text x="506" y="324" text-anchor="middle" font-size="10">10</text>
+<path d="M539,73v230" stroke="#e1e6eb"/>
+<text x="539" y="324" text-anchor="middle" font-size="10">11</text>
+<path d="M572,73v230" stroke="#e1e6eb"/>
+<text x="572" y="324" text-anchor="middle" font-size="10">12</text>
+<path d="M605,73v230" stroke="#e1e6eb"/>
+<text x="605" y="324" text-anchor="middle" font-size="10">13</text>
+<path d="M638,73v230" stroke="#e1e6eb"/>
+<text x="638" y="324" text-anchor="middle" font-size="10">14</text>
+<path d="M671,73v230" stroke="#e1e6eb"/>
+<text x="671" y="324" text-anchor="middle" font-size="10">15</text>
+<path d="M704,73v230" stroke="#e1e6eb"/>
+<text x="704" y="324" text-anchor="middle" font-size="10">16</text>
+<text x="160" y="101" text-anchor="end" font-size="13">Original LQR</text>
+<rect x="176" y="87" height="20" width="33" fill="#4f6b84"/>
+<text x="216" y="101" font-size="12">1/16</text>
+<text x="160" y="138" text-anchor="end" font-size="13">H expert</text>
+<rect x="176" y="124" height="20" width="528" fill="#27734f"/>
+<text x="711" y="138" font-size="12">16/16</text>
+<text x="160" y="175" text-anchor="end" font-size="13">BC 66</text>
+<rect x="176" y="161" height="20" width="33" fill="#525867"/>
+<text x="216" y="175" font-size="12">1/16</text>
+<text x="160" y="212" text-anchor="end" font-size="13">Student 72</text>
+<rect x="176" y="198" height="20" width="528" fill="#a4512d"/>
+<text x="711" y="212" font-size="12">16/16</text>
+<text x="160" y="249" text-anchor="end" font-size="13">Student 73</text>
+<rect x="176" y="235" height="20" width="528" fill="#6d45a3"/>
+<text x="711" y="249" font-size="12">16/16</text>
+<text x="160" y="286" text-anchor="end" font-size="13">Student 74</text>
+<rect x="176" y="272" height="20" width="528" fill="#167ea0"/>
+<text x="711" y="286" font-size="12">16/16</text>
+</g></svg>

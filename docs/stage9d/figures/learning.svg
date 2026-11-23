@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="515" viewBox="0 0 1200 515" role="img" aria-labelledby="title description">
+<title id="title">Stage 9D conditional validation error</title>
+<desc id="description">Rust 72 · purple 73 · cyan 74</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#192738">
+<text x="22" y="30" font-size="20" font-weight="bold">Stage 9D conditional validation error</text>
+<text x="22" y="51" font-size="13">Rust 72 · purple 73 · cyan 74</text>
+<text x="65" y="81" font-size="13" font-weight="bold">Active RMSE (mN·m)</text>
+<path d="M65,219.0h310" stroke="#dce4ec"/>
+<text x="58" y="223.0" text-anchor="end" font-size="10">-2.31</text>
+<path d="M65,187.0h310" stroke="#dce4ec"/>
+<text x="58" y="191.0" text-anchor="end" font-size="10">11.1</text>
+<path d="M65,155.0h310" stroke="#dce4ec"/>
+<text x="58" y="159.0" text-anchor="end" font-size="10">24.5</text>
+<path d="M65,123.0h310" stroke="#dce4ec"/>
+<text x="58" y="127.0" text-anchor="end" font-size="10">37.9</text>
+<path d="M65,91.0h310" stroke="#dce4ec"/>
+<text x="58" y="95.0" text-anchor="end" font-size="10">51.4</text>
+<text x="65.0" y="235" text-anchor="middle" font-size="10">0</text>
+<text x="116.7" y="235" text-anchor="middle" font-size="10">5</text>
+<text x="168.3" y="235" text-anchor="middle" font-size="10">10</text>
+<text x="271.7" y="235" text-anchor="middle" font-size="10">20</text>
+<text x="375.0" y="235" text-anchor="middle" font-size="10">30</text>
+<polyline points="65.0,99.8 116.7,206.3 168.3,207.4 220.0,208.1 271.7,208.2 375.0,208.0" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="65.0,100.5 116.7,207.8 168.3,209.0 220.0,210.1 271.7,210.1 375.0,210.2" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="65.0,100.1 116.7,207.7 168.3,209.1 220.0,209.1 271.7,209.1 375.0,209.1" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="462" y="81" font-size="13" font-weight="bold">Ramp RMSE (mN·m)</text>
+<path d="M462,219.0h310" stroke="#dce4ec"/>
+<text x="455" y="223.0" text-anchor="end" font-size="10">1.62</text>
+<path d="M462,187.0h310" stroke="#dce4ec"/>
+<text x="455" y="191.0" text-anchor="end" font-size="10">11.9</text>
+<path d="M462,155.0h310" stroke="#dce4ec"/>
+<text x="455" y="159.0" text-anchor="end" font-size="10">22.3</text>
+<path d="M462,123.0h310" stroke="#dce4ec"/>
+<text x="455" y="127.0" text-anchor="end" font-size="10">32.6</text>
+<path d="M462,91.0h310" stroke="#dce4ec"/>
+<text x="455" y="95.0" text-anchor="end" font-size="10">42.9</text>
+<text x="462.0" y="235" text-anchor="middle" font-size="10">0</text>
+<text x="513.7" y="235" text-anchor="middle" font-size="10">5</text>
+<text x="565.3" y="235" text-anchor="middle" font-size="10">10</text>
+<text x="668.7" y="235" text-anchor="middle" font-size="10">20</text>
+<text x="772.0" y="235" text-anchor="middle" font-size="10">30</text>
+<polyline points="462.0,99.8 513.7,193.9 565.3,200.1 617.0,201.3 668.7,201.0 772.0,202.4" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="462.0,120.9 513.7,191.0 565.3,199.7 617.0,209.2 668.7,209.7 772.0,210.2" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="462.0,114.8 513.7,204.2 565.3,207.3 617.0,207.9 668.7,208.2 772.0,208.3" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="859" y="81" font-size="13" font-weight="bold">Large error RMSE (mN·m)</text>
+<path d="M859,219.0h310" stroke="#dce4ec"/>
+<text x="852" y="223.0" text-anchor="end" font-size="10">-2.36</text>
+<path d="M859,187.0h310" stroke="#dce4ec"/>
+<text x="852" y="191.0" text-anchor="end" font-size="10">14.5</text>
+<path d="M859,155.0h310" stroke="#dce4ec"/>
+<text x="852" y="159.0" text-anchor="end" font-size="10">31.3</text>
+<path d="M859,123.0h310" stroke="#dce4ec"/>
+<text x="852" y="127.0" text-anchor="end" font-size="10">48.1</text>
+<path d="M859,91.0h310" stroke="#dce4ec"/>
+<text x="852" y="95.0" text-anchor="end" font-size="10">64.9</text>
+<text x="859.0" y="235" text-anchor="middle" font-size="10">0</text>
+<text x="910.7" y="235" text-anchor="middle" font-size="10">5</text>
+<text x="962.3" y="235" text-anchor="middle" font-size="10">10</text>
+<text x="1065.7" y="235" text-anchor="middle" font-size="10">20</text>
+<text x="1169.0" y="235" text-anchor="middle" font-size="10">30</text>
+<polyline points="859.0,99.8 910.7,203.7 962.3,204.2 1014.0,205.8 1065.7,206.5 1169.0,205.4" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="859.0,103.8 910.7,209.0 962.3,209.3 1014.0,210.2 1065.7,210.1 1169.0,210.1" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="859.0,101.7 910.7,206.6 962.3,207.2 1014.0,207.1 1065.7,207.1 1169.0,207.1" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="65" y="262" font-size="13" font-weight="bold">Medium error RMSE (mN·m)</text>
+<path d="M65,400.0h310" stroke="#dce4ec"/>
+<text x="58" y="404.0" text-anchor="end" font-size="10">-5.45</text>
+<path d="M65,368.0h310" stroke="#dce4ec"/>
+<text x="58" y="372.0" text-anchor="end" font-size="10">16.4</text>
+<path d="M65,336.0h310" stroke="#dce4ec"/>
+<text x="58" y="340.0" text-anchor="end" font-size="10">38.3</text>
+<path d="M65,304.0h310" stroke="#dce4ec"/>
+<text x="58" y="308.0" text-anchor="end" font-size="10">60.2</text>
+<path d="M65,272.0h310" stroke="#dce4ec"/>
+<text x="58" y="276.0" text-anchor="end" font-size="10">82.1</text>
+<text x="65.0" y="416" text-anchor="middle" font-size="10">0</text>
+<text x="116.7" y="416" text-anchor="middle" font-size="10">5</text>
+<text x="168.3" y="416" text-anchor="middle" font-size="10">10</text>
+<text x="271.7" y="416" text-anchor="middle" font-size="10">20</text>
+<text x="375.0" y="416" text-anchor="middle" font-size="10">30</text>
+<polyline points="65.0,283.2 116.7,389.8 168.3,389.7 220.0,389.8 271.7,389.7 375.0,390.0" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="65.0,280.8 116.7,389.5 168.3,389.9 220.0,390.0 271.7,390.0 375.0,390.0" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="65.0,282.9 116.7,389.3 168.3,391.1 220.0,391.2 271.7,391.2 375.0,391.2" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="462" y="262" font-size="13" font-weight="bold">Near target RMSE (mN·m)</text>
+<path d="M462,400.0h310" stroke="#dce4ec"/>
+<text x="455" y="404.0" text-anchor="end" font-size="10">-2.01</text>
+<path d="M462,368.0h310" stroke="#dce4ec"/>
+<text x="455" y="372.0" text-anchor="end" font-size="10">7.99</text>
+<path d="M462,336.0h310" stroke="#dce4ec"/>
+<text x="455" y="340.0" text-anchor="end" font-size="10">18</text>
+<path d="M462,304.0h310" stroke="#dce4ec"/>
+<text x="455" y="308.0" text-anchor="end" font-size="10">28</text>
+<path d="M462,272.0h310" stroke="#dce4ec"/>
+<text x="455" y="276.0" text-anchor="end" font-size="10">38</text>
+<text x="462.0" y="416" text-anchor="middle" font-size="10">0</text>
+<text x="513.7" y="416" text-anchor="middle" font-size="10">5</text>
+<text x="565.3" y="416" text-anchor="middle" font-size="10">10</text>
+<text x="668.7" y="416" text-anchor="middle" font-size="10">20</text>
+<text x="772.0" y="416" text-anchor="middle" font-size="10">30</text>
+<polyline points="462.0,281.4 513.7,388.2 565.3,390.5 617.0,390.5 668.7,390.5 772.0,390.5" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="462.0,283.2 513.7,389.7 565.3,391.0 617.0,391.1 668.7,391.2 772.0,391.2" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="462.0,280.8 513.7,388.0 565.3,390.3 617.0,390.3 668.7,390.4 772.0,390.4" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="859" y="262" font-size="13" font-weight="bold">Before movement RMSE (mN·m)</text>
+<path d="M859,400.0h310" stroke="#dce4ec"/>
+<text x="852" y="404.0" text-anchor="end" font-size="10">0.149</text>
+<path d="M859,368.0h310" stroke="#dce4ec"/>
+<text x="852" y="372.0" text-anchor="end" font-size="10">1.45</text>
+<path d="M859,336.0h310" stroke="#dce4ec"/>
+<text x="852" y="340.0" text-anchor="end" font-size="10">2.76</text>
+<path d="M859,304.0h310" stroke="#dce4ec"/>
+<text x="852" y="308.0" text-anchor="end" font-size="10">4.06</text>
+<path d="M859,272.0h310" stroke="#dce4ec"/>
+<text x="852" y="276.0" text-anchor="end" font-size="10">5.37</text>
+<text x="859.0" y="416" text-anchor="middle" font-size="10">0</text>
+<text x="910.7" y="416" text-anchor="middle" font-size="10">5</text>
+<text x="962.3" y="416" text-anchor="middle" font-size="10">10</text>
+<text x="1065.7" y="416" text-anchor="middle" font-size="10">20</text>
+<text x="1169.0" y="416" text-anchor="middle" font-size="10">30</text>
+<polyline points="859.0,284.3 910.7,386.6 962.3,382.9 1014.0,382.2 1065.7,382.1 1169.0,382.1" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="859.0,280.8 910.7,389.7 962.3,390.8 1014.0,391.2 1065.7,391.0 1169.0,390.9" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="859.0,287.9 910.7,381.5 962.3,377.4 1014.0,377.2 1065.7,377.2 1169.0,377.3" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="600" y="481" text-anchor="middle" font-size="12">Supervised epoch</text>
+</g></svg>
