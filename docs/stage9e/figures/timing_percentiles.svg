@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="500" viewBox="0 0 1150 500" role="img" aria-labelledby="title description">
+<title id="title">Sampled inference latency distribution</title>
+<desc id="description">Each panel uses 6,000 calls per model · dotted line is the 10 ms deadline · log-time units</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#192738">
+<text x="22" y="30" font-size="20" font-weight="bold">Sampled inference latency distribution</text>
+<text x="22" y="51" font-size="13">Each panel uses 6,000 calls per model · dotted line is the 10 ms deadline · log-time units</text>
+<text x="63" y="85" font-size="13" font-weight="bold">serial / network · log10(ms)</text>
+<path d="M63,215.0h300" stroke="#dce4ec"/>
+<text x="56" y="219.0" text-anchor="end" font-size="10">-0.75</text>
+<path d="M63,185.0h300" stroke="#dce4ec"/>
+<text x="56" y="189.0" text-anchor="end" font-size="10">-0.28</text>
+<path d="M63,155.0h300" stroke="#dce4ec"/>
+<text x="56" y="159.0" text-anchor="end" font-size="10">0.19</text>
+<path d="M63,125.0h300" stroke="#dce4ec"/>
+<text x="56" y="129.0" text-anchor="end" font-size="10">0.66</text>
+<path d="M63,95.0h300" stroke="#dce4ec"/>
+<text x="56" y="99.0" text-anchor="end" font-size="10">1.13</text>
+<path d="M63,103.3h300" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="63.0" y="231" text-anchor="middle" font-size="10">50.0</text>
+<text x="138.0" y="231" text-anchor="middle" font-size="10">90.0</text>
+<text x="213.0" y="231" text-anchor="middle" font-size="10">99.0</text>
+<text x="288.0" y="231" text-anchor="middle" font-size="10">99.9</text>
+<text x="363.0" y="231" text-anchor="middle" font-size="10">100.0</text>
+<polyline points="63.0,206.7 138.0,196.1 213.0,179.5 288.0,154.8 363.0,133.3" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="63.0,205.4 138.0,189.9 213.0,167.5 288.0,141.3 363.0,115.2" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="63.0,203.8 138.0,188.7 213.0,166.0 288.0,137.8 363.0,121.5" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="446" y="85" font-size="13" font-weight="bold">serial / full · log10(ms)</text>
+<path d="M446,215.0h300" stroke="#dce4ec"/>
+<text x="439" y="219.0" text-anchor="end" font-size="10">-0.631</text>
+<path d="M446,185.0h300" stroke="#dce4ec"/>
+<text x="439" y="189.0" text-anchor="end" font-size="10">-0.18</text>
+<path d="M446,155.0h300" stroke="#dce4ec"/>
+<text x="439" y="159.0" text-anchor="end" font-size="10">0.271</text>
+<path d="M446,125.0h300" stroke="#dce4ec"/>
+<text x="439" y="129.0" text-anchor="end" font-size="10">0.723</text>
+<path d="M446,95.0h300" stroke="#dce4ec"/>
+<text x="439" y="99.0" text-anchor="end" font-size="10">1.17</text>
+<path d="M446,106.6h300" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="446.0" y="231" text-anchor="middle" font-size="10">50.0</text>
+<text x="521.0" y="231" text-anchor="middle" font-size="10">90.0</text>
+<text x="596.0" y="231" text-anchor="middle" font-size="10">99.0</text>
+<text x="671.0" y="231" text-anchor="middle" font-size="10">99.9</text>
+<text x="746.0" y="231" text-anchor="middle" font-size="10">100.0</text>
+<polyline points="446.0,205.3 521.0,190.1 596.0,173.7 671.0,149.7 746.0,103.3" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="446.0,206.7 521.0,191.0 596.0,169.2 671.0,148.0 746.0,128.6" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="446.0,206.5 521.0,193.4 596.0,170.4 671.0,150.7 746.0,137.4" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="829" y="85" font-size="13" font-weight="bold">serial / simulation · log10(ms)</text>
+<path d="M829,215.0h300" stroke="#dce4ec"/>
+<text x="822" y="219.0" text-anchor="end" font-size="10">-0.217</text>
+<path d="M829,185.0h300" stroke="#dce4ec"/>
+<text x="822" y="189.0" text-anchor="end" font-size="10">0.285</text>
+<path d="M829,155.0h300" stroke="#dce4ec"/>
+<text x="822" y="159.0" text-anchor="end" font-size="10">0.787</text>
+<path d="M829,125.0h300" stroke="#dce4ec"/>
+<text x="822" y="129.0" text-anchor="end" font-size="10">1.29</text>
+<path d="M829,95.0h300" stroke="#dce4ec"/>
+<text x="822" y="99.0" text-anchor="end" font-size="10">1.79</text>
+<path d="M829,142.3h300" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="829.0" y="231" text-anchor="middle" font-size="10">50.0</text>
+<text x="904.0" y="231" text-anchor="middle" font-size="10">90.0</text>
+<text x="979.0" y="231" text-anchor="middle" font-size="10">99.0</text>
+<text x="1054.0" y="231" text-anchor="middle" font-size="10">99.9</text>
+<text x="1129.0" y="231" text-anchor="middle" font-size="10">100.0</text>
+<polyline points="829.0,204.6 904.0,195.2 979.0,182.2 1054.0,159.5 1129.0,103.3" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="829.0,203.6 904.0,191.1 979.0,175.9 1054.0,153.4 1129.0,136.9" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="829.0,206.7 904.0,199.1 979.0,185.0 1054.0,173.6 1129.0,159.4" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="63" y="260" font-size="13" font-weight="bold">load / network · log10(ms)</text>
+<path d="M63,390.0h300" stroke="#dce4ec"/>
+<text x="56" y="394.0" text-anchor="end" font-size="10">-0.803</text>
+<path d="M63,360.0h300" stroke="#dce4ec"/>
+<text x="56" y="364.0" text-anchor="end" font-size="10">-0.226</text>
+<path d="M63,330.0h300" stroke="#dce4ec"/>
+<text x="56" y="334.0" text-anchor="end" font-size="10">0.352</text>
+<path d="M63,300.0h300" stroke="#dce4ec"/>
+<text x="56" y="304.0" text-anchor="end" font-size="10">0.929</text>
+<path d="M63,270.0h300" stroke="#dce4ec"/>
+<text x="56" y="274.0" text-anchor="end" font-size="10">1.51</text>
+<path d="M63,296.3h300" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="63.0" y="406" text-anchor="middle" font-size="10">50.0</text>
+<text x="138.0" y="406" text-anchor="middle" font-size="10">90.0</text>
+<text x="213.0" y="406" text-anchor="middle" font-size="10">99.0</text>
+<text x="288.0" y="406" text-anchor="middle" font-size="10">99.9</text>
+<text x="363.0" y="406" text-anchor="middle" font-size="10">100.0</text>
+<polyline points="63.0,380.0 138.0,369.8 213.0,356.1 288.0,339.3 363.0,333.8" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="63.0,378.0 138.0,364.2 213.0,346.2 288.0,308.6 363.0,278.3" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="63.0,381.7 138.0,371.7 213.0,356.1 288.0,341.7 363.0,325.8" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="446" y="260" font-size="13" font-weight="bold">load / full · log10(ms)</text>
+<path d="M446,390.0h300" stroke="#dce4ec"/>
+<text x="439" y="394.0" text-anchor="end" font-size="10">-0.652</text>
+<path d="M446,360.0h300" stroke="#dce4ec"/>
+<text x="439" y="364.0" text-anchor="end" font-size="10">-0.199</text>
+<path d="M446,330.0h300" stroke="#dce4ec"/>
+<text x="439" y="334.0" text-anchor="end" font-size="10">0.255</text>
+<path d="M446,300.0h300" stroke="#dce4ec"/>
+<text x="439" y="304.0" text-anchor="end" font-size="10">0.708</text>
+<path d="M446,270.0h300" stroke="#dce4ec"/>
+<text x="439" y="274.0" text-anchor="end" font-size="10">1.16</text>
+<path d="M446,280.7h300" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="446.0" y="406" text-anchor="middle" font-size="10">50.0</text>
+<text x="521.0" y="406" text-anchor="middle" font-size="10">90.0</text>
+<text x="596.0" y="406" text-anchor="middle" font-size="10">99.0</text>
+<text x="671.0" y="406" text-anchor="middle" font-size="10">99.9</text>
+<text x="746.0" y="406" text-anchor="middle" font-size="10">100.0</text>
+<polyline points="446.0,380.0 521.0,366.7 596.0,343.2 671.0,286.6 746.0,278.3" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="446.0,380.7 521.0,369.0 596.0,347.3 671.0,326.7 746.0,279.9" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="446.0,381.7 521.0,369.8 596.0,349.5 671.0,324.9 746.0,282.0" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="829" y="260" font-size="13" font-weight="bold">load / simulation · log10(ms)</text>
+<path d="M829,390.0h300" stroke="#dce4ec"/>
+<text x="822" y="394.0" text-anchor="end" font-size="10">-0.19</text>
+<path d="M829,360.0h300" stroke="#dce4ec"/>
+<text x="822" y="364.0" text-anchor="end" font-size="10">0.248</text>
+<path d="M829,330.0h300" stroke="#dce4ec"/>
+<text x="822" y="334.0" text-anchor="end" font-size="10">0.686</text>
+<path d="M829,300.0h300" stroke="#dce4ec"/>
+<text x="822" y="304.0" text-anchor="end" font-size="10">1.12</text>
+<path d="M829,270.0h300" stroke="#dce4ec"/>
+<text x="822" y="274.0" text-anchor="end" font-size="10">1.56</text>
+<path d="M829,308.5h300" stroke="#627286" stroke-dasharray="4 4"/>
+<text x="829.0" y="406" text-anchor="middle" font-size="10">50.0</text>
+<text x="904.0" y="406" text-anchor="middle" font-size="10">90.0</text>
+<text x="979.0" y="406" text-anchor="middle" font-size="10">99.0</text>
+<text x="1054.0" y="406" text-anchor="middle" font-size="10">99.9</text>
+<text x="1129.0" y="406" text-anchor="middle" font-size="10">100.0</text>
+<polyline points="829.0,377.8 904.0,365.6 979.0,309.6 1054.0,296.6 1129.0,283.5" fill="none" stroke="#a4512d" stroke-width="2.4" opacity="1"/>
+<polyline points="829.0,380.8 904.0,369.6 979.0,310.5 1054.0,306.6 1129.0,278.3" fill="none" stroke="#6d45a3" stroke-width="2.4" opacity="1"/>
+<polyline points="829.0,381.7 904.0,372.9 979.0,329.7 1054.0,308.5 1129.0,304.6" fill="none" stroke="#167ea0" stroke-width="2.4" opacity="1"/>
+<text x="575" y="470" text-anchor="middle" font-size="12">Sample percentiles (100 is observed maximum)</text>
+</g></svg>

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="630" viewBox="0 0 940 630" role="img" aria-labelledby="title description">
+<title id="title">Strict physical success by perturbation</title>
+<desc id="description">Counts use the original physical grader · separate fixed-tape observations · left to right H, 72, 73, 74</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#192738">
+<text x="22" y="30" font-size="20" font-weight="bold">Strict physical success by perturbation</text>
+<text x="22" y="51" font-size="13">Counts use the original physical grader · separate fixed-tape observations · left to right H, 72, 73, 74</text>
+<text x="230" y="104" text-anchor="end" font-size="13">noise pitch</text>
+<rect x="251" y="82" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="321" y="102" text-anchor="middle" font-size="13">6/6</text>
+<rect x="409" y="82" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="479" y="102" text-anchor="middle" font-size="13">6/6</text>
+<rect x="567" y="82" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="637" y="102" text-anchor="middle" font-size="13">6/6</text>
+<rect x="725" y="82" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="795" y="102" text-anchor="middle" font-size="13">6/6</text>
+<text x="230" y="147" text-anchor="end" font-size="13">noise rate</text>
+<rect x="251" y="125" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="321" y="145" text-anchor="middle" font-size="13">6/6</text>
+<rect x="409" y="125" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="479" y="145" text-anchor="middle" font-size="13">6/6</text>
+<rect x="567" y="125" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="637" y="145" text-anchor="middle" font-size="13">6/6</text>
+<rect x="725" y="125" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="795" y="145" text-anchor="middle" font-size="13">6/6</text>
+<text x="230" y="190" text-anchor="end" font-size="13">noise position</text>
+<rect x="251" y="168" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="321" y="188" text-anchor="middle" font-size="13">6/6</text>
+<rect x="409" y="168" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="479" y="188" text-anchor="middle" font-size="13">6/6</text>
+<rect x="567" y="168" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="637" y="188" text-anchor="middle" font-size="13">6/6</text>
+<rect x="725" y="168" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="795" y="188" text-anchor="middle" font-size="13">6/6</text>
+<text x="230" y="233" text-anchor="end" font-size="13">noise velocity</text>
+<rect x="251" y="211" width="140" height="30" rx="3" fill="rgb(165, 205, 199)"/>
+<text x="321" y="231" text-anchor="middle" font-size="13">4/6</text>
+<rect x="409" y="211" width="140" height="30" rx="3" fill="rgb(165, 205, 199)"/>
+<text x="479" y="231" text-anchor="middle" font-size="13">4/6</text>
+<rect x="567" y="211" width="140" height="30" rx="3" fill="rgb(165, 205, 199)"/>
+<text x="637" y="231" text-anchor="middle" font-size="13">4/6</text>
+<rect x="725" y="211" width="140" height="30" rx="3" fill="rgb(165, 205, 199)"/>
+<text x="795" y="231" text-anchor="middle" font-size="13">4/6</text>
+<text x="230" y="276" text-anchor="end" font-size="13">noise wheel</text>
+<rect x="251" y="254" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="321" y="274" text-anchor="middle" font-size="13">6/6</text>
+<rect x="409" y="254" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="479" y="274" text-anchor="middle" font-size="13">6/6</text>
+<rect x="567" y="254" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="637" y="274" text-anchor="middle" font-size="13">6/6</text>
+<rect x="725" y="254" width="140" height="30" rx="3" fill="rgb(127, 191, 183)"/>
+<text x="795" y="274" text-anchor="middle" font-size="13">6/6</text>
+<text x="230" y="319" text-anchor="end" font-size="13">combined mild</text>
+<rect x="251" y="297" width="140" height="30" rx="3" fill="rgb(194, 216, 211)"/>
+<text x="321" y="317" text-anchor="middle" font-size="13">20/48</text>
+<rect x="409" y="297" width="140" height="30" rx="3" fill="rgb(189, 214, 209)"/>
+<text x="479" y="317" text-anchor="middle" font-size="13">22/48</text>
+<rect x="567" y="297" width="140" height="30" rx="3" fill="rgb(191, 215, 210)"/>
+<text x="637" y="317" text-anchor="middle" font-size="13">21/48</text>
+<rect x="725" y="297" width="140" height="30" rx="3" fill="rgb(196, 217, 212)"/>
+<text x="795" y="317" text-anchor="middle" font-size="13">19/48</text>
+<text x="230" y="362" text-anchor="end" font-size="13">combined high</text>
+<rect x="251" y="340" width="140" height="30" rx="3" fill="rgb(210, 223, 218)"/>
+<text x="321" y="360" text-anchor="middle" font-size="13">13/48</text>
+<rect x="409" y="340" width="140" height="30" rx="3" fill="rgb(213, 224, 219)"/>
+<text x="479" y="360" text-anchor="middle" font-size="13">12/48</text>
+<rect x="567" y="340" width="140" height="30" rx="3" fill="rgb(218, 225, 221)"/>
+<text x="637" y="360" text-anchor="middle" font-size="13">10/48</text>
+<rect x="725" y="340" width="140" height="30" rx="3" fill="rgb(206, 221, 216)"/>
+<text x="795" y="360" text-anchor="middle" font-size="13">15/48</text>
+<text x="230" y="405" text-anchor="end" font-size="13">delay 10ms</text>
+<rect x="251" y="383" width="140" height="30" rx="3" fill="rgb(136, 194, 187)"/>
+<text x="321" y="403" text-anchor="middle" font-size="13">22/24</text>
+<rect x="409" y="383" width="140" height="30" rx="3" fill="rgb(136, 194, 187)"/>
+<text x="479" y="403" text-anchor="middle" font-size="13">22/24</text>
+<rect x="567" y="383" width="140" height="30" rx="3" fill="rgb(136, 194, 187)"/>
+<text x="637" y="403" text-anchor="middle" font-size="13">22/24</text>
+<rect x="725" y="383" width="140" height="30" rx="3" fill="rgb(136, 194, 187)"/>
+<text x="795" y="403" text-anchor="middle" font-size="13">22/24</text>
+<text x="230" y="448" text-anchor="end" font-size="13">delay 20ms</text>
+<rect x="251" y="426" width="140" height="30" rx="3" fill="rgb(203, 220, 215)"/>
+<text x="321" y="446" text-anchor="middle" font-size="13">8/24</text>
+<rect x="409" y="426" width="140" height="30" rx="3" fill="rgb(203, 220, 215)"/>
+<text x="479" y="446" text-anchor="middle" font-size="13">8/24</text>
+<rect x="567" y="426" width="140" height="30" rx="3" fill="rgb(208, 222, 217)"/>
+<text x="637" y="446" text-anchor="middle" font-size="13">7/24</text>
+<rect x="725" y="426" width="140" height="30" rx="3" fill="rgb(203, 220, 215)"/>
+<text x="795" y="446" text-anchor="middle" font-size="13">8/24</text>
+<text x="230" y="491" text-anchor="end" font-size="13">torso minus 5pct</text>
+<rect x="251" y="469" width="140" height="30" rx="3" fill="rgb(194, 216, 211)"/>
+<text x="321" y="489" text-anchor="middle" font-size="13">10/24</text>
+<rect x="409" y="469" width="140" height="30" rx="3" fill="rgb(194, 216, 211)"/>
+<text x="479" y="489" text-anchor="middle" font-size="13">10/24</text>
+<rect x="567" y="469" width="140" height="30" rx="3" fill="rgb(194, 216, 211)"/>
+<text x="637" y="489" text-anchor="middle" font-size="13">10/24</text>
+<rect x="725" y="469" width="140" height="30" rx="3" fill="rgb(189, 214, 209)"/>
+<text x="795" y="489" text-anchor="middle" font-size="13">11/24</text>
+<text x="230" y="534" text-anchor="end" font-size="13">torso plus 5pct</text>
+<rect x="251" y="512" width="140" height="30" rx="3" fill="rgb(208, 222, 217)"/>
+<text x="321" y="532" text-anchor="middle" font-size="13">7/24</text>
+<rect x="409" y="512" width="140" height="30" rx="3" fill="rgb(208, 222, 217)"/>
+<text x="479" y="532" text-anchor="middle" font-size="13">7/24</text>
+<rect x="567" y="512" width="140" height="30" rx="3" fill="rgb(208, 222, 217)"/>
+<text x="637" y="532" text-anchor="middle" font-size="13">7/24</text>
+<rect x="725" y="512" width="140" height="30" rx="3" fill="rgb(194, 216, 211)"/>
+<text x="795" y="532" text-anchor="middle" font-size="13">10/24</text>
+</g></svg>
