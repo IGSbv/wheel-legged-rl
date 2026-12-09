@@ -19,7 +19,8 @@ after independent Codex review of Milestone 1.6.
 | 2.2A.2. End-to-end release integration (169 tests, real training→selection→reload) | ✅ complete |
 | 2.2A.3. Final release-path corrections (188 tests, executable runner) | ✅ complete |
 | 2.2A.4. Production release hardening (202 tests, portable best, Stage 1 guard) | ✅ complete |
-| 2.2B. Controlled training study (4 arms × 3 seeds × 3 budgets) | ⏳ not started |
+| 2.2B Stage 1. 12-job 50 k ablation (4 arms × 3 seeds × 50 000 steps) | ✅ complete |
+| 2.2B Stage 2. 150 k follow-up on promising arms | ⏳ not started |
 | 3. Full locomotion / disturbance curriculum | ⏳ not started |
 | 4. Isaac Sim parity (optional) | ⏳ not started |
 
@@ -33,8 +34,9 @@ Docs:
 - [`docs/ppo_milestone_2_2a_2.md`](docs/ppo_milestone_2_2a_2.md) — Milestone 2.2A.2 end-to-end integration
 - [`docs/ppo_milestone_2_2a_3.md`](docs/ppo_milestone_2_2a_3.md) — Milestone 2.2A.3 final release-path corrections
 - [`docs/ppo_milestone_2_2a_4.md`](docs/ppo_milestone_2_2a_4.md) — Milestone 2.2A.4 production release hardening
+- [`docs/ppo_milestone_2_2b_stage1.md`](docs/ppo_milestone_2_2b_stage1.md) — Milestone 2.2B Stage 1 results (12-job PPO ablation)
 
-Git tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553), `milestone-2.2a.1-baseline` (85b00fc), `milestone-2.2a.2-baseline` (b4fca14), `milestone-2.2a.3-baseline` (3cb9236).
+Git tags: `milestone-1.5-baseline` (9cc047d), `milestone-1.6-baseline` (60742a4), `milestone-2.1-baseline` (af4d76c), `milestone-2.2a-baseline` (a93e553), `milestone-2.2a.1-baseline` (85b00fc), `milestone-2.2a.2-baseline` (b4fca14), `milestone-2.2a.3-baseline` (3cb9236), `milestone-2.2a.4-baseline` (fe29340).
 
 ## Robot at a glance
 
@@ -103,6 +105,7 @@ docs/ppo_milestone_2_2a_1.md         Milestone 2.2A.1 release-gate report
 docs/ppo_milestone_2_2a_2.md         Milestone 2.2A.2 end-to-end integration report
 docs/ppo_milestone_2_2a_3.md         Milestone 2.2A.3 final release-path report
 docs/ppo_milestone_2_2a_4.md         Milestone 2.2A.4 production hardening report
+docs/ppo_milestone_2_2b_stage1.md    Milestone 2.2B Stage 1 results + ablation verdicts
 runs/balance_demo/*.csv              Per-step CSV logs from the balance demo
 runs/pilot_*/                        PPO training artifacts (gitignored)
 README.md                            This file
@@ -162,7 +165,17 @@ installed. `scripts/test.sh` drops `PYTHONPATH` only for the pytest
 process; it does not modify your shell, ROS 2 configuration, or anything
 global.
 
-Latest result: **202 tests pass** (71 physics + 131 RL). Milestone 2.2A.4
+**Stage 1 executed (Milestone 2.2B)**: 12 jobs (4 arms × 3 seeds × 50 000
+requested) completed in 23.4 min wall, 638 976 total transitions,
+156 total optimizer updates, no infrastructure failure. LQR reference
+on the fixed 15-state suite: 100 % pass, 62 mm peak x, 0.008 ° RMS
+pitch. Best Stage 1 PPO checkpoint
+(`normalized_obs_only_s44`, post_update_00012): 60 % pass, 132 mm peak
+x, 0.136 ° RMS pitch. Verdict: `normalized_obs_only` is PROMISING for
+Stage 2; `bounded_terminal_only` and `control_original` are
+INCONCLUSIVE at 50 k; `reduced_exploration_only` is NOT PROMISING at
+this budget. See `docs/ppo_milestone_2_2b_stage1.md`. (Prior release
+history below.) Milestone 2.2A.4
 closed the final four production release defects: all-invalid training now
 sets manifest FAILED and exits nonzero (preserving diagnostics and
 preventing a fake best artifact); `--run-stage 1 --stage all` is rejected
